@@ -140,6 +140,7 @@ test("quiz: must read first, the server marks it, a pass records the week once",
   const me = (await api("owner", "GET", "/api/learn/me")).data;
   assert.equal(me.done_count, 1); assert.equal(me.weeks[0].state, "done");
   assert.equal(me.this_month.weeks, c.pay_period === me.this_month.period ? 1 : 0);
+  if (c.pay_period === me.this_month.period) { assert.equal(me.this_month.data_bonus_sats, 2000); assert.equal(me.this_month.sats, 7000 + 2000, "the data bonus shows in My money"); }
 });
 
 test("one new lesson a week", async () => {

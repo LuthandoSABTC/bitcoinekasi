@@ -129,6 +129,7 @@ const T = {
     hello: n => n ? `Molo, ${n}` : "Molo!", month: m => `Imali ka-${m}`, earned: "sats ozifumeneyo",
     of_max: (w, m, s) => `${w} kwiiveki ezi-${m} · ukuya kuthi ga kwi-${s} sats`, payday: d => `Ihlawulwa ngoLwesihlanu ${d}`,
     after_cut: d => `Iiveki ozigqibayo emva komhla we-${d} zibalelwa kwinyanga elandelayo.`,
+    bonus_got: s => `Kubandakanya i-${s} sats ye-data (iivawutsha ze-SateNet).`, bonus_next: s => `Gqiba iveki enye kule nyanga, ufumane ne-${s} sats ye-data (SateNet).`,
     your_lesson: "Isifundo sakho", week: n => `Iveki ${n}`, start: "Qala ukufunda", cont: "Qhubeka ufunde", quiz: "Phendula imibuzo",
     starts: d => `Izifundo ziqala ngomhla we-${d}. Sobonana ngoko!`,
     wait: d => `Ugqibile isifundo sale veki. Enkosi! Isifundo esilandelayo sivula ngoMvulo, ${d}.`,
@@ -157,6 +158,7 @@ const T = {
     hello: n => n ? `Hello, ${n}` : "Hello!", month: m => `${m} money`, earned: "sats earned",
     of_max: (w, m, s) => `${w} of ${m} weeks · up to ${s} sats`, payday: d => `Paid on Friday ${d}`,
     after_cut: d => `Weeks you finish after ${d} count for next month.`,
+    bonus_got: s => `Includes ${s} sats for data (SateNet vouchers).`, bonus_next: s => `Finish one week this month to also get ${s} sats for data (SateNet).`,
     your_lesson: "Your lesson", week: n => `Week ${n}`, start: "Start reading", cont: "Continue reading", quiz: "Answer the questions",
     starts: d => `Lessons start on ${d}. See you then!`,
     wait: d => `You finished this week's lesson. Thank you! The next lesson opens on Monday, ${d}.`,
@@ -294,7 +296,8 @@ async function home() {
     <div class="card hero"><h2>${t("month", monthOf(tm.period))}</h2>
       <div class="big">${sats(tm.sats)} <span style="font-size:18px;font-weight:700">${t("earned")}</span></div>
       <div class="bar">${Array.from({ length: tm.max_weeks }, (_, i) => `<i class="${i < tm.paid_weeks ? "on" : ""}"></i>`).join("")}</div>
-      <div style="font-weight:600">${t("of_max", tm.paid_weeks, tm.max_weeks, sats(tm.max_weeks * tm.sats_per_week))}</div>
+      <div style="font-weight:600">${t("of_max", tm.paid_weeks, tm.max_weeks, sats(tm.max_weeks * tm.sats_per_week + (tm.data_bonus || 0)))}</div>
+      ${tm.data_bonus ? `<div style="font-size:15px">📶 ${t(tm.data_bonus_sats ? "bonus_got" : "bonus_next", sats(tm.data_bonus))}</div>` : ""}
       <div style="font-size:15px">${t("payday", day(tm.pay_date))}</div></div>
     <div class="card"><h2>${t("progress")}</h2><div style="font-weight:700">${t("weeks_of", m.done_count, m.total_weeks)}</div>
       ${nowTerm ? `<div class="termhead">${t("term_of", nowTerm.n, ts.length)}</div>
@@ -417,6 +420,7 @@ async function money() {
       <p class="muted" style="margin:8px 0 0;font-size:15px">${t("ln_help")}</p></div>
     <div class="card hero"><h2>${t("month", monthOf(m.this_month.period))}</h2><div class="big">${sats(m.this_month.sats)} <span style="font-size:18px">sats</span></div>
       <div style="font-size:15px">${t("payday", day(m.this_month.pay_date))}</div>
+      ${m.this_month.data_bonus ? `<div style="font-size:15px">📶 ${t(m.this_month.data_bonus_sats ? "bonus_got" : "bonus_next", sats(m.this_month.data_bonus))}</div>` : ""}
       <div style="font-size:14px;margin-top:6px">${t("after_cut", day(m.this_month.counts_until))}</div></div>
     <h2 style="font-size:15px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em">${t("payouts")}</h2>
     <div class="list">${rows.length ? rows.map(r => { const [l, c] = st(r.status); return `<div class="item"><div class="m"><b>${sats(r.amount_sats)} sats</b>

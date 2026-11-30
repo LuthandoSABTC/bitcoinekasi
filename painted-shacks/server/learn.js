@@ -262,7 +262,9 @@ function init(ctx) {
     const s = pay.settings(), period = payPeriodFor(saToday());
     const weeks = pay.weeksEarned(ownerId, period);
     return { ...periodInfo(period), weeks, paid_weeks: Math.min(weeks, s.max_weeks), max_weeks: s.max_weeks, sats_per_week: s.sats_per_week,
-             sats: Math.min(weeks, s.max_weeks) * s.sats_per_week };
+             // Data bonus: added once a month when the owner finished at least 1 week (for SateNet internet vouchers).
+             data_bonus: s.data_bonus_sats || 0, data_bonus_sats: weeks > 0 ? s.data_bonus_sats || 0 : 0,
+             sats: Math.min(weeks, s.max_weeks) * s.sats_per_week + (weeks > 0 ? s.data_bonus_sats || 0 : 0) };
   }
 
   /* ---------------------------------------------------------------- owner routes: /api/learn/* */
