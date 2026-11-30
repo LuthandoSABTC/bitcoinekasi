@@ -20,7 +20,6 @@
     paidToFamilies: 2700000,
     walls: [{ group: "support", label: "Payment pending", count: 2, desc: "Said yes for 2026, invoice sent." },
             { group: "not", label: "Under review", count: 1, desc: "Being talked through with the logo's owner." }],
-    classes: { count: 11, avg: 33, months: [29, 31, 30, 33, 32, 34, 31, 35, 36, 34, 37] },
     sum: [["Received in 2026", "6,100,000"], ["Paid out in 2026", "−3,385,000"]], held: "2,715,000",
     spend: [["Families", 80, "2.7M", "Monthly payouts in sats to every family in the program."],
             ["Paint and upkeep", 20, "685k", "Paint, brushes and labour for new and repainted walls."]],
@@ -88,24 +87,19 @@
     // The blank agreement is on its own page (agreement/). An admin can point to another public copy instead.
     if (R.agreement_url) $("a-note").innerHTML = 'Signed copies stay private. <a href="' + esc(R.agreement_url) + '" target="_blank" rel="noopener">Read the blank agreement ↗</a>, in English and isiXhosa.';
 
-    // Learning: real once the first lessons are finished, the draft's class numbers until then
-    const real = L.lessons > 0;
-    $("l-tag").hidden = real; $("l-note").hidden = real; $("toc-learn").innerHTML = real ? "›" : SAMPLE;
-    if (real) {
-      const cur = L.months[L.months.length - 1] || { households: 0 };
-      $("l-k1").textContent = "Lessons finished in " + y; $("l-lessons").textContent = n(L.lessons); $("l-s1").textContent = "Each one is a lesson read and a quiz passed";
-      $("l-k2").textContent = "Households learning this month"; $("l-house").textContent = n(cur.households);
-      $("l-house-s").textContent = "of " + plural(a.households, "household") + " in the programme";
-      $("l-chart-t").textContent = "Households that finished a lesson, each month";
-      const months = L.months.filter(m => !pr.start_date || m.period >= pr.start_date.slice(0, 7));
-      cols(months.map(m => [MON[+m.period.slice(5) - 1], m.households]), Math.max(1, a.households));
-    } else {
-      $("l-desc").textContent = "Lessons are done on the phone, so families who can't come to a class still learn." + (pr.start_date && !pr.started ? " The first lessons open on " + day(pr.start_date) + "." : "");
-      $("l-k1").textContent = "Bitcoin classes this year"; $("l-lessons").textContent = D.classes.count; $("l-s1").textContent = "";
-      $("l-k2").textContent = "Households at each class, on average"; $("l-house").textContent = D.classes.avg; $("l-house-s").textContent = "";
-      $("l-chart-t").innerHTML = "Households at each monthly class " + SAMPLE;
-      cols(D.classes.months.map((v, i) => [MON[i], v]), Math.max(...D.classes.months));
-    }
+    // Learning: always the app's real numbers. Owners learn on their own phones; classes don't count.
+    $("toc-learn").innerHTML = "›";
+    $("l-desc").textContent = "Shack owners do every lesson on their own phones, in the Painted Shacks app: one short lesson and quiz each week" +
+      (pr.total_weeks ? ", " + pr.total_weeks + " weeks in all," : "") + " in isiXhosa. They are paid only for lessons finished in the app." +
+      (pr.start_date && !pr.started ? " The first lesson opens on " + day(pr.start_date) + "." : "");
+    const cur = L.months[L.months.length - 1] || { households: 0 };
+    $("l-k1").textContent = "Lessons finished in " + y; $("l-lessons").textContent = n(L.lessons); $("l-s1").textContent = "Each one is a lesson read and a quiz passed in the app";
+    $("l-k2").textContent = "Households learning this month"; $("l-house").textContent = n(cur.households);
+    $("l-house-s").textContent = "of " + plural(a.households, "household") + " in the programme";
+    $("l-chart-t").textContent = "Households that finished a lesson in the app, each month";
+    const months = L.months.filter(m => !pr.start_date || m.period >= pr.start_date.slice(0, 7));
+    if (months.length) cols(months.map(m => [MON[+m.period.slice(5) - 1], m.households]), Math.max(1, a.households));
+    else { $("l-cols").innerHTML = '<p class="empty" style="margin:auto">' + (pr.start_date && !pr.started ? "Shows here once lessons start on " + esc(day(pr.start_date)) + "." : "No lessons finished yet.") + "</p>"; $("l-cols").removeAttribute("aria-label"); }
 
     // Cleaning inspections: totals only
     const C = a.inspections || { total: 0, passed: 0, not_passed: 0, shacks: 0 };
