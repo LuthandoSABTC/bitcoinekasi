@@ -100,6 +100,7 @@ $DOMAIN {
   redir /dashboard /dashboard/
   redir /dashboard/accountability /dashboard/accountability/
   redir /dashboard/partners /dashboard/partners/
+  redir /dashboard/agreement /dashboard/agreement/
   handle_path /dashboard/* {
     root * $APP/dashboard
     file_server

@@ -82,6 +82,7 @@
     const signed = R.agreements_signed != null;
     $("toc-agree").innerHTML = signed ? "›" : SAMPLE; $("a-tag").hidden = signed;
     if (signed) { $("a-n").textContent = n(R.agreements_signed); $("a-t").textContent = (R.agreements_signed === 1 ? "household has" : "households have") + " signed this year's agreement"; }
+    // The blank agreement is on its own page (agreement/). An admin can point to another public copy instead.
     if (R.agreement_url) $("a-note").innerHTML = 'Signed copies stay private. <a href="' + esc(R.agreement_url) + '" target="_blank" rel="noopener">Read the blank agreement ↗</a>, in English and isiXhosa.';
 
     // Learning: real once the first lessons are finished, the draft's class numbers until then
