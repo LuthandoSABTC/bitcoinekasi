@@ -67,8 +67,13 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
                   lessons_done: l.weeks.size, lessons_this_month: l.month, last_lesson_on: l.last,
                   inspections: i.total, inspections_passed: i.passed, latest_inspection: i.latest, latest_inspection_on: i.latest_on });
     }
+    // This sponsor's own video post and reach (impressions, views). Never other sponsors' numbers.
+    const v = db.prepare("select video_on, video_x_url, video_nostr_url, impressions, views, coming_soon, note from partner_posts where sponsor_id = ?").get(u.sponsor_id);
+    const link = x => (typeof x === "string" && /^https:\/\//i.test(x) ? x : null);
+    const reach = v ? { video_on: v.video_on || null, x: link(v.video_x_url), nostr: link(v.video_nostr_url), impressions: v.impressions ?? null,
+                        views: v.views ?? null, coming_soon: !!v.coming_soon, note: v.note || null } : null;
     return {
-      sponsor: u.sponsor, email: u.email, today, total_weeks: ls.total_weeks || 20, start_date: ls.start_date || null, families: rows,
+      sponsor: u.sponsor, email: u.email, reach, today, total_weeks: ls.total_weeks || 20, start_date: ls.start_date || null, families: rows,
       totals: { families: rows.length, lessons: rows.reduce((t, r) => t + r.lessons_done, 0), inspections: rows.reduce((t, r) => t + r.inspections, 0),
                 passed: rows.reduce((t, r) => t + r.inspections_passed, 0), latest_good: rows.filter(r => r.latest_inspection === "yes").length },
     };

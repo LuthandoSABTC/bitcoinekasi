@@ -177,7 +177,9 @@ test("public report: admins type costs, agreements, wall statuses and video post
   assert.deepEqual(R.entries[0], { date: year + "-11-14", direction: "out", category: "running", what: "Class venue", sats: 30000, proof: "https://x.example/tx" });
   const d = await (await fetch(appUrl + "/api/public/dashboard")).json();
   const p = d.accountability.partners.find(x => x.shacks.includes(7));
-  assert.equal(p.video.impressions, 11820);
+  assert.equal(p.video.impressions, undefined, "reach numbers are for the paid partner only");
+  assert.equal(p.video.views, undefined);
+  assert.ok(!JSON.stringify(d).includes("11820"));
   assert.equal(p.video.x, "https://x.com/BitcoinEkasi/status/2");
   assert.ok(!JSON.stringify(d).includes("Luthando"), "who changed the settings stays private");
 });
@@ -207,6 +209,7 @@ test("partner view: only paid partners sign in; families by shack number only, n
     assert.ok(!text.includes(secret), `partner data must not contain ${secret}`);
   assert.ok(d.families.length > 0);
   assert.ok(d.families.some(f => f.your_wall), "their own walls are marked");
+  assert.equal(d.reach.impressions, 11820, "a paid partner sees their own reach"); assert.equal(d.reach.views, 2745);
   assert.deepEqual(Object.keys(d.families[0]).sort(), ["inspections", "inspections_passed", "last_lesson_on", "latest_inspection", "latest_inspection_on",
     "lessons_done", "lessons_this_month", "logo", "section", "shack_no", "your_wall"]);
 

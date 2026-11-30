@@ -33,9 +33,9 @@
     // Paid sponsors whose admin record may still say in-kind (Casa confirmed paid by Luthando, 26 Nov 2026).
     paidNames: [/^casa$/i],
     // Partner posts and reach from the draft, by partner name.
-    posts: [{ match: /aqua/i, video: "15 Jul 2026", x: "https://x.com/BitcoinEkasi/status/2077407843066536261", impressions: "11,820", views: "2,745" },
+    posts: [{ match: /aqua/i, video: "15 Jul 2026", x: "https://x.com/BitcoinEkasi/status/2077407843066536261" },
             { match: /^casa$/i, site: "https://casa.io/", video: "18 Nov 2026", x: "https://x.com/BitcoinEkasi/status/2123060784230002917",
-              nostr: "https://primal.net/e/nevent1qqsx9t62yzucr35uqtqmzdgvenmavvsmn0k6vmzmh4y3gaxnjj537tcmdh5ew", note: "Reach is added four weeks after posting." },
+              nostr: "https://primal.net/e/nevent1qqsx9t62yzucr35uqtqmzdgvenmavvsmn0k6vmzmh4y3gaxnjj537tcmdh5ew", },
             { match: /^fedi$/i, soon: true }],
   };
 
@@ -152,12 +152,11 @@
       '</td><td class="r in">' + (r.in ? n(r.in) : "") + '</td><td class="r">' + (r.out ? n(r.out) : "") + '</td><td class="proof">' + (r.proof ? '<a href="' + esc(r.proof) + '" target="_blank" rel="noopener">Check ↗</a>' : r.sample ? "Link when live" : "–") + "</td></tr>").join("") ||
       '<tr><td colspan="5" class="empty">No payments yet this year.</td></tr>';
 
-    // Partners: real partners and walls; video posts and reach from the draft
+    // Partners: real partners and walls; video posts from the draft. Reach numbers are for paid partners only (partners/).
     $("p-list").innerHTML = paidList.map(p => {
       const draft = D.posts.find(x => x.match.test(p.name)), site = safeUrl(p.website) || (draft && safeUrl(draft.site));
       // The video post typed in the admin app; the draft's until then.
-      const v = p.video, extra = v ? { video: v.on ? day(v.on) : null, x: safeUrl(v.x), nostr: safeUrl(v.nostr), soon: v.coming_soon && !v.x && !v.nostr,
-        impressions: v.impressions != null ? n(v.impressions) : null, views: v.views != null ? n(v.views) : null, note: v.note, real: true } : draft;
+      const v = p.video, extra = v ? { video: v.on ? day(v.on) : null, x: safeUrl(v.x), nostr: safeUrl(v.nostr), soon: v.coming_soon && !v.x && !v.nostr, real: true } : draft;
       const posts = (p.posts || []).map(safeUrl).filter(Boolean);
       let h = '<div class="card"><h3>' + (site ? '<a href="' + esc(site) + '" target="_blank" rel="noopener">' + esc(p.name) + " ↗</a>" : esc(p.name)) + "</h3>" +
         "<p>Paid partner</p>" +
@@ -171,9 +170,6 @@
       } else if (extra && extra.soon) h += "<p>Video coming soon</p>";
       posts.forEach((u, i) => links.push('<a href="' + esc(u) + '" target="_blank" rel="noopener">' + (posts.length > 1 ? "Wall " + (i + 1) + " photo on X" : "Wall photo on X") + " ↗</a>"));
       if (links.length) h += '<div class="links">' + links.join("") + "</div>";
-      if (extra && (extra.impressions || extra.views)) h += '<div class="reach">' + (extra.impressions ? "<div><b>" + esc(extra.impressions) + "</b><span>impressions on X</span></div>" : "") +
-        (extra.views ? "<div><b>" + esc(extra.views) + "</b><span>video views</span></div>" : "") + "</div>";
-      if (extra && extra.note) h += "<p>" + esc(extra.note) + "</p>";
       return h + "</div>";
     }).join("") || '<p class="empty">Partners show here once their payment is recorded.</p>';
 

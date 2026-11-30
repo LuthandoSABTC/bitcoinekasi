@@ -47,6 +47,15 @@
     const t = data.totals;
     $("t-fam").textContent = n(t.families); $("t-les").textContent = n(t.lessons);
     $("t-ins").textContent = n(t.passed) + " of " + n(t.inspections); $("t-now").textContent = n(t.latest_good) + " of " + n(t.families);
+    const v = data.reach;
+    $("reach").hidden = !v;
+    if (v) {
+      const links = [v.x && '<a href="' + esc(v.x) + '" target="_blank" rel="noopener">Watch on X ↗</a>', v.nostr && '<a href="' + esc(v.nostr) + '" target="_blank" rel="noopener">Watch on nostr ↗</a>'].filter(Boolean);
+      $("r-post").innerHTML = (v.video_on ? "Posted " + esc(day(v.video_on)) : v.coming_soon ? "Video coming soon" : "") + (links.length ? (v.video_on || v.coming_soon ? " · " : "") + links.join(" · ") : "");
+      $("r-imp").textContent = v.impressions != null ? n(v.impressions) : "Soon";
+      $("r-views").textContent = v.views != null ? n(v.views) : "Soon";
+      $("r-note").textContent = v.note || "Reach is added about four weeks after posting. Only you see these numbers.";
+    }
     draw();
     $("view").setAttribute("aria-busy", "false");
   }

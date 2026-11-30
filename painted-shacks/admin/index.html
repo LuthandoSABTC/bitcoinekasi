@@ -1033,7 +1033,7 @@ pages.video = (id, params) => {
       <label class="check fld"><input type="checkbox" name="coming_soon" ${v.coming_soon ? "checked" : ""}> Not posted yet: show "Video coming soon"</label>
       <label class="fld wide">Video on X<input type="url" name="video_x_url" value="${esc(v.video_x_url)}" placeholder="https://x.com/BitcoinEkasi/status/…"></label>
       <label class="fld wide">Video on nostr<input type="url" name="video_nostr_url" value="${esc(v.video_nostr_url)}" placeholder="https://primal.net/e/…"></label>
-      <label class="fld">Impressions on X<input type="number" name="impressions" min="0" step="1" value="${esc(v.impressions)}"><span class="hint">From X analytics, four weeks after posting.</span></label>
+      <label class="fld">Impressions on X<input type="number" name="impressions" min="0" step="1" value="${esc(v.impressions)}"><span class="hint">From X analytics, four weeks after posting. Only this partner sees it, after signing in.</span></label>
       <label class="fld">Video views<input type="number" name="views" min="0" step="1" value="${esc(v.views)}"></label>
       <label class="fld wide">Note (public)<input type="text" name="note" maxlength="200" value="${esc(v.note)}" placeholder="e.g. Reach is added four weeks after posting."></label></div>
       <p class="hint" style="margin:0">The wall photo post comes from each shack's "X post" link.</p>

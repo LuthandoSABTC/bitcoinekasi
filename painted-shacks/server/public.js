@@ -200,11 +200,12 @@ function init({ db, pay, learn, send, Bad }) {
     const rs = reportSettings();
     const entries = db.prepare("select entry_date, direction, category, what, amount_sats, proof_url from report_entries where entry_date like ? order by entry_date desc")
       .all(year + "-%");
+    // Reach numbers (impressions, views) are for paid partners only, after sign-in (partner.js).
     const videos = new Map(db.prepare("select * from partner_posts").all().map(v => [v.sponsor_id, v]));
     for (const [sid, e] of partnerMap) {
       const v = videos.get(sid);
-      if (v) e.video = { on: v.video_on || null, x: webLink(v.video_x_url), nostr: webLink(v.video_nostr_url), impressions: v.impressions,
-                         views: v.views, coming_soon: !!v.coming_soon, note: v.note || null };
+      if (v) e.video = { on: v.video_on || null, x: webLink(v.video_x_url), nostr: webLink(v.video_nostr_url),
+                         coming_soon: !!v.coming_soon, note: v.note || null };
     }
     // Cleaning inspections this year: totals only (each family's results are for paid partners, see partner.js).
     // Passed = the inspector found the shack and yard clean (inspections.clean). Older inspections without that question are left out.
