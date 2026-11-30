@@ -78,7 +78,10 @@
     $("wallcard").innerHTML = group("support", "Supporting the program in " + y) + '<div style="height:12px"></div>' + group("not", "Not sponsored in " + y);
 
     // Terms
-    $("t-pay").textContent = n(pr.sats_per_week) + " sats for each finished week, up to " + n(pr.sats_per_week * pr.max_weeks) + " sats a month, paid over Lightning on the last Friday of the month.";
+    const bonus = pr.data_bonus_sats || 0;
+    $("t-pay").textContent = n(pr.sats_per_week) + " sats for each finished week" +
+      (bonus ? ", plus " + n(bonus) + " sats a month for mobile data once at least one week is done, up to " + n(pr.sats_per_week * pr.max_weeks + bonus) : ", up to " + n(pr.sats_per_week * pr.max_weeks)) +
+      " sats a month, paid over Lightning on the last Friday of the month.";
     const signed = R.agreements_signed != null;
     $("toc-agree").innerHTML = signed ? "›" : SAMPLE; $("a-tag").hidden = signed;
     if (signed) { $("a-n").textContent = n(R.agreements_signed); $("a-t").textContent = (R.agreements_signed === 1 ? "household has" : "households have") + " signed this year's agreement"; }

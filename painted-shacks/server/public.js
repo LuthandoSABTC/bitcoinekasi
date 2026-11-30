@@ -57,7 +57,7 @@ function init({ db, pay, learn, send, Bad }) {
     const round = comps.filter(c => c.pay_period === period);
     const perOwner = new Map();
     for (const c of round) perOwner.set(c.owner_id, (perOwner.get(c.owner_id) || 0) + 1);
-    const roundSats = [...perOwner.values()].reduce((a, n) => a + Math.min(n, ps.max_weeks) * ps.sats_per_week, 0);
+    const roundSats = [...perOwner.values()].reduce((a, n) => a + Math.min(n, ps.max_weeks) * ps.sats_per_week + (n > 0 ? (ps.data_bonus_sats || 0) : 0), 0);
     const thisWeekStart = weekStart(today);
     const ownersThisWeek = new Set(comps.filter(c => c.completed_on >= thisWeekStart).map(c => c.owner_id)).size;
     const days = [];
@@ -238,7 +238,7 @@ function init({ db, pay, learn, send, Bad }) {
       month: { period: month, title: monthName(month) },
       round: { period, title: monthName(period), pay_date: payDate, lessons: round.length, owners: perOwner.size, sats: roundSats },
       programme: { start_date: ls.start_date || null, started, total_weeks: ls.total_weeks, published_lessons: published,
-                   sats_per_week: ps.sats_per_week, max_weeks: ps.max_weeks },
+                   sats_per_week: ps.sats_per_week, max_weeks: ps.max_weeks, data_bonus_sats: ps.data_bonus_sats || 0 },
       tiles: {
         shacks_painted: { value: painted, of: shacks.length },
         lesson_this_week: { value: ownersThisWeek, of: activeOwners },

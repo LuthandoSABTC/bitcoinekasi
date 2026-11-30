@@ -72,7 +72,7 @@ test("no names, phones, notes, private addresses or hidden payments; public numb
   assert.equal(d.tiles.shacks_painted.of, 4, "removed shacks are left out");
   assert.deepEqual(d.tiles.good_condition, { value: 1, of: 2 });
   assert.deepEqual(d.tiles.paid_on_time, { value: 1, of: 2, pct: 50 });
-  assert.equal(d.round.lessons, 3); assert.equal(d.round.owners, 2); assert.equal(d.round.sats, 21000);
+  assert.equal(d.round.lessons, 3); assert.equal(d.round.owners, 2); assert.equal(d.round.sats, 25000, "3 weeks × 7,000 + data bonus 2,000 for each of the 2 owners"); assert.equal(d.programme.data_bonus_sats, 2000);
   assert.equal(d.highlights.first_try_pct, 50);
   assert.equal(d.funding.rows.length, 1); assert.equal(d.funding.total_sats, 3095490);
   assert.equal(d.paid_total_sats, 49000);
