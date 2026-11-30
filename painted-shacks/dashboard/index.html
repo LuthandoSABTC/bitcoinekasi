@@ -28,6 +28,8 @@ a:hover{color:var(--brand)}
 :focus-visible{outline:2px solid var(--brand);outline-offset:3px}
 .wrap{max-width:880px;margin:0 auto;padding:28px max(16px,env(safe-area-inset-left,0px)) 56px max(16px,env(safe-area-inset-right,0px))}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.top{align-items:center}
+.brandmark{display:flex;align-items:center;gap:12px}.logo{display:block;flex:none}.logo img{display:block;width:56px;height:56px;border-radius:50%;box-shadow:0 0 0 1px var(--line)}
 .top a{letter-spacing:normal;text-transform:none;font-size:13px}
 .top button{background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:4px 10px;font:inherit;cursor:pointer;letter-spacing:normal;text-transform:none}
 h1{font:400 clamp(32px,6vw,44px)/1.15 var(--serif);margin:14px 0 12px}
@@ -101,7 +103,7 @@ html.embed .top{display:none}
 </head>
 <body>
 <div class="wrap" id="app" aria-busy="true">
-  <div class="top"><span id="kicker">Bitcoin Ekasi · JCC Camp, Mossel Bay</span>
+  <div class="top"><span class="brandmark"><a class="logo" href="https://bitcoinekasi.com" target="_blank" rel="noopener" aria-label="Bitcoin Ekasi website"><img src="/dashboard/ekasi-sign.png" alt="Bitcoin Ekasi" width="56" height="56"></a><span id="kicker">Bitcoin Ekasi · JCC Camp, Mossel Bay</span></span>
     <span style="display:flex;gap:10px;align-items:center"><a href="live.html">Live view →</a><button id="theme" type="button" aria-label="Switch light or dark">◐</button></span></div>
   <h1>Painted Shacks Accountability</h1>
   <p class="lead" id="lead">Loading the latest numbers…</p>
