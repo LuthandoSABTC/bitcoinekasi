@@ -105,6 +105,13 @@ $DOMAIN {
     root * $APP/dashboard
     file_server
   }
+  # Each paid partner's private page, e.g. /painted-shacks-paid-partner-aqua (password needed; see server/partner.js).
+  @plink path_regexp ^/(?i)painted-shacks-paid-partner-[a-z0-9-]{2,40}/?$
+  handle @plink {
+    root * $APP/dashboard/partners
+    rewrite * /index.html
+    file_server
+  }
   handle {
     root * $APP/admin
     file_server
@@ -117,7 +124,10 @@ $DOMAIN {
     -Server
   }
   # The apps can never be shown inside another website. The public dashboard can, on bitcoinekasi.com only.
-  @apps not path /dashboard /dashboard/*
+  @apps {
+    not path /dashboard /dashboard/*
+    not path_regexp ^/(?i)painted-shacks-paid-partner-
+  }
   header @apps {
     X-Frame-Options DENY
     Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
@@ -131,9 +141,15 @@ $DOMAIN {
     Cache-Control "no-cache"
     Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://server.arcgisonline.com; connect-src 'self'; frame-ancestors 'self' https://bitcoinekasi.com https://*.bitcoinekasi.com https://*.wordpress.com; form-action 'self'; base-uri 'none'"
   }
-  # The partner sign-in page is never shown inside another website.
+  # Partner pages are never shown inside another website.
   @partners path /dashboard/partners /dashboard/partners/*
   header @partners {
+    Cache-Control "no-cache"
+    X-Frame-Options DENY
+    Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+  }
+  @plinkh path_regexp ^/(?i)painted-shacks-paid-partner-
+  header @plinkh {
     Cache-Control "no-cache"
     X-Frame-Options DENY
     Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
@@ -148,7 +164,7 @@ echo "All done. Admin app:     https://$DOMAIN"
 echo "          Inspector app: https://$DOMAIN/inspect"
 echo "          Owner app:     https://$DOMAIN/learn"
 echo "          Public dashboard: https://$DOMAIN/dashboard"
-echo "          Paid partners:    https://$DOMAIN/dashboard/partners/"
+echo "          Paid partners:    https://$DOMAIN/painted-shacks-paid-partner-<name> (make each link on the sponsor's page)"
 if [[ ! -s /etc/painted-shacks/blink.env ]]; then
   echo
   echo "Payments: no Blink wallet key yet. When you're ready to pay owners, run:"

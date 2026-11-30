@@ -19,7 +19,19 @@
   });
 
   let data = null, filter = "all";
-  function showLogin(msg) { $("view").hidden = true; $("out").hidden = true; $("login").hidden = false; $("err").textContent = msg || ""; }
+  // Each paid sponsor has a private link, e.g. /painted-shacks-paid-partner-aqua. The old /dashboard/partners/ page asks for that link.
+  const m = location.pathname.match(/\/painted-shacks-paid-partner-([a-z0-9-]{2,40})\/?$/i), link = m ? m[1].toLowerCase() : null;
+  async function showLogin(msg) {
+    $("view").hidden = true; $("out").hidden = true; $("login").hidden = false; $("err").textContent = msg || "";
+    $("l-fields").hidden = !link;
+    if (!link) { $("l-desc").textContent = "Please open the private link that Bitcoin Ekasi sent you. Each paid partner has their own link and password."; return; }
+    $("login").username.value = link;
+    try {
+      const r = await api("GET", "/api/partner/link/" + encodeURIComponent(link)), j = await r.json().catch(() => ({}));
+      if (r.ok) { $("l-title").textContent = j.sponsor; document.title = j.sponsor + " · Painted Shacks partner page"; }
+      else { $("l-fields").hidden = true; $("l-desc").textContent = j.error || "This link doesn't work."; }
+    } catch (e) { /* keep the form */ }
+  }
 
   function draw() {
     const rows = data.families.filter(f => filter === "all" || (filter === "mine" ? f.your_wall : f.latest_inspection === "partly" || f.latest_inspection === "no"));
@@ -40,6 +52,7 @@
     if (r.status === 401) return showLogin();
     if (!r.ok) { const e = await r.json().catch(() => ({})); return showLogin(e.error || "Could not load. Try again."); }
     data = await r.json();
+    if (link && data.link !== link) return showLogin();   // signed in on another partner's link: this link needs its own password
     $("login").hidden = true; $("view").hidden = false; $("out").hidden = false;
     $("hello").textContent = "Family progress for " + data.sponsor;
     $("intro").textContent = "Each family learns Bitcoin in the Painted Shacks app, " + data.total_weeks + " weekly lessons in isiXhosa, and keeps their home and wall clean. " +
@@ -70,9 +83,9 @@
     const f = new FormData(e.target), btn = e.target.querySelector("button");
     btn.disabled = true; $("err").textContent = "";
     try {
-      const r = await api("POST", "/api/partner/login", { email: f.get("email"), password: f.get("password") });
+      const r = await api("POST", "/api/partner/login", { link, password: f.get("password") });
       if (!r.ok) { const j = await r.json().catch(() => ({})); $("err").textContent = j.error || "Could not sign in."; return; }
-      e.target.reset(); await load();
+      e.target.password.value = ""; await load();
     } catch (err) { $("err").textContent = "Could not reach the server."; } finally { btn.disabled = false; }
   });
   $("out").addEventListener("click", async () => { await api("POST", "/api/partner/logout", {}).catch(() => {}); data = null; showLogin(); });

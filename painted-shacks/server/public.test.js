@@ -184,21 +184,24 @@ test("public report: admins type costs, agreements, wall statuses and video post
   assert.ok(!JSON.stringify(d).includes("Luthando"), "who changed the settings stays private");
 });
 
-test("partner view: only paid partners sign in; families by shack number only, never names, phones or addresses", async () => {
+test("partner view: one private link and password per paid sponsor; families by shack number only, never names, phones or addresses", async () => {
   const login = await fetch(appUrl + "/api/login", { method: "POST", headers: { "Content-Type": "application/json", "X-PS-Admin": "1" }, body: JSON.stringify({ email: "a@x.co", password: "admin-password-1" }) });
   const admin = login.headers.get("set-cookie").split(";")[0];
   const call = (method, p, body, cookie = admin) => fetch(appUrl + p, { method, headers: { "Content-Type": "application/json", "X-PS-Admin": "1", Cookie: cookie }, body: body && JSON.stringify(body) });
   q("update sponsors set payment_status = 'paying' where id = 'spn1'").run();
-  const made = await call("POST", "/api/partner-logins", { sponsor_id: "spn1", email: "Team@Fedi.example" });
+  assert.equal((await call("PUT", "/api/partner-links/spn1", { slug: "Fedi Team" })).status, 400, "letters, numbers and dashes only");
+  const made = await call("PUT", "/api/partner-links/spn1", { slug: "FEDI" });
   assert.equal(made.status, 201);
-  const { password, id } = await made.json();
-  assert.equal(password.length, 12);
-  assert.equal((await call("POST", "/api/partner-logins", { sponsor_id: "spn1", email: "team@fedi.example" })).status, 400, "one account per email");
-  assert.equal((await fetch(appUrl + "/api/partner-logins", { headers: { "X-PS-Admin": "1" } })).status, 401, "admins only");
+  const { password, slug } = await made.json();
+  assert.equal(slug, "fedi"); assert.equal(password.length, 12);
+  assert.equal((await fetch(appUrl + "/api/partner-links", { headers: { "X-PS-Admin": "1" } })).status, 401, "admins only");
+  assert.deepEqual(await (await fetch(appUrl + "/api/partner/link/fedi")).json(), { sponsor: "Fedi" }, "the link shows whose page it is, nothing more");
+  assert.equal((await fetch(appUrl + "/api/partner/link/nobody")).status, 404);
 
   assert.equal((await fetch(appUrl + "/api/partner/progress")).status, 401);
-  assert.equal((await call("POST", "/api/partner/login", { email: "team@fedi.example", password: "wrong" }, "")).status, 401);
-  const ok = await call("POST", "/api/partner/login", { email: "team@fedi.example", password }, "");
+  assert.equal((await call("POST", "/api/partner/login", { link: "fedi", password: "wrong" }, "")).status, 401);
+  assert.equal((await call("POST", "/api/partner/login", { link: "other", password }, "")).status, 401, "a password only opens its own link");
+  const ok = await call("POST", "/api/partner/login", { link: "FEDI", password }, "");
   assert.equal(ok.status, 200);
   const pc = ok.headers.get("set-cookie").split(";")[0];
   assert.equal((await call("GET", "/api/me", undefined, pc)).status, 401, "a partner sign-in is not a staff sign-in");
@@ -209,16 +212,20 @@ test("partner view: only paid partners sign in; families by shack number only, n
     assert.ok(!text.includes(secret), `partner data must not contain ${secret}`);
   assert.ok(d.families.length > 0);
   assert.ok(d.families.some(f => f.your_wall), "their own walls are marked");
+  assert.equal(d.link, "fedi");
   assert.equal(d.reach.impressions, 11820, "a paid partner sees their own reach"); assert.equal(d.reach.views, 2745);
   assert.deepEqual(Object.keys(d.families[0]).sort(), ["inspections", "inspections_passed", "last_lesson_on", "latest_inspection", "latest_inspection_on",
     "lessons_done", "lessons_this_month", "logo", "section", "shack_no", "your_wall"]);
 
   q("update sponsors set payment_status = 'lapsed' where id = 'spn1'").run();
   assert.equal((await call("GET", "/api/partner/progress", undefined, pc)).status, 403, "a lapsed sponsor loses access at once");
-  assert.equal((await call("POST", "/api/partner/login", { email: "team@fedi.example", password }, "")).status, 403);
+  assert.equal((await call("POST", "/api/partner/login", { link: "fedi", password }, "")).status, 403);
   q("update sponsors set payment_status = 'paying' where id = 'spn1'").run();
-  const reset = await call("POST", `/api/partner-logins/${id}/reset`);
+  const reset = await call("POST", "/api/partner-links/spn1/password");
   assert.equal(reset.status, 200);
   assert.equal((await call("GET", "/api/partner/progress", undefined, pc)).status, 401, "a new password signs the old session out");
-  assert.equal((await call("DELETE", `/api/partner-logins/${id}`)).status, 200);
+  assert.equal((await call("PUT", "/api/partner-links/spn1", { slug: "fedi-xyz" })).status, 200, "the link name can change");
+  assert.equal((await call("POST", "/api/partner/login", { link: "fedi", password: (await reset.json()).password }, "")).status, 401, "the old link stops working");
+  assert.equal((await call("DELETE", "/api/partner-links/spn1")).status, 200);
+  assert.equal((await fetch(appUrl + "/api/partner/link/fedi-xyz")).status, 404, "turned off");
 });

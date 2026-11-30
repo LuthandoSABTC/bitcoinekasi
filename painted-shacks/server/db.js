@@ -489,6 +489,21 @@ function open(file) {
       login_id    text not null references partner_logins(id) on delete cascade,
       expires_at  integer not null)`);
   }
+  // 2026-11-30: one private link per paid sponsor (Hermann's idea), e.g. /painted-shacks-paid-partner-aqua, with its own password.
+  // Replaces the email sign-ins above (partner_logins is no longer used). Old partner sessions are dropped, so partners sign in again.
+  if (!db.prepare("select 1 from sqlite_master where type = 'table' and name = 'partner_links'").get()) {
+    db.exec(`create table partner_links (
+      sponsor_id    text primary key references sponsors(id) on delete cascade,
+      slug          text not null unique collate nocase check (length(slug) between 2 and 40 and slug not glob '*[^a-z0-9-]*'),
+      pw_hash       text not null,
+      last_login_at text,
+      created_at    text not null default (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+      drop table if exists partner_sessions;
+      create table partner_sessions (
+      token_hash  text primary key,
+      sponsor_id  text not null references partner_links(sponsor_id) on delete cascade,
+      expires_at  integer not null);`);
+  }
   // 2026-11-30: "Buy data" in the owner app: owners pay Bitcoin Ekasi in sats for SateNet data vouchers.
   if (!db.prepare("select 1 from pragma_table_info('learn_settings') where name = 'data_address'").get())
     db.exec(`alter table learn_settings add column data_address text default 'bitcoinekasi@blink.sv';

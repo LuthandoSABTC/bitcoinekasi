@@ -1,4 +1,4 @@
-// Partner view (/dashboard/partners/): paid sponsors sign in to follow each family's progress.
+// Partner view: each paid sponsor has a private link (/painted-shacks-paid-partner-<name>) and password to follow each family's progress.
 //
 // Rules this file keeps:
 //  * Only sponsors whose payment status is "Paying" can sign in or see anything. This is checked on every request,
@@ -25,9 +25,9 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
   function current(req) {
     const tok = readCookie(req, COOKIE);
     if (!tok) return null;
-    return db.prepare(`select l.id, l.email, l.sponsor_id, sp.name as sponsor, sp.payment_status from partner_sessions x
-        join partner_logins l on l.id = x.login_id join sponsors sp on sp.id = l.sponsor_id
-        where x.token_hash = ? and x.expires_at > ? and l.disabled = 0`).get(sha256(tok), Date.now()) || null;
+    return db.prepare(`select l.slug, l.sponsor_id, sp.name as sponsor, sp.payment_status from partner_sessions x
+        join partner_links l on l.sponsor_id = x.sponsor_id join sponsors sp on sp.id = l.sponsor_id
+        where x.token_hash = ? and x.expires_at > ?`).get(sha256(tok), Date.now()) || null;
   }
   const isPaid = u => u && u.payment_status === "paying";
 
@@ -73,7 +73,7 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
     const reach = v ? { video_on: v.video_on || null, x: link(v.video_x_url), nostr: link(v.video_nostr_url), impressions: v.impressions ?? null,
                         views: v.views ?? null, coming_soon: !!v.coming_soon, note: v.note || null } : null;
     return {
-      sponsor: u.sponsor, email: u.email, reach, today, total_weeks: ls.total_weeks || 20, start_date: ls.start_date || null, families: rows,
+      sponsor: u.sponsor, link: u.slug, reach, today, total_weeks: ls.total_weeks || 20, start_date: ls.start_date || null, families: rows,
       totals: { families: rows.length, lessons: rows.reduce((t, r) => t + r.lessons_done, 0), inspections: rows.reduce((t, r) => t + r.inspections, 0),
                 passed: rows.reduce((t, r) => t + r.inspections_passed, 0), latest_good: rows.filter(r => r.latest_inspection === "yes").length },
     };
@@ -84,17 +84,17 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
     if (p === "/api/partner/login" && method === "POST") {
       const ip = clientIp(req);
       if (tooMany(ip)) throw new Bad("Too many tries. Wait 15 minutes and try again.", 429);
-      const { email, password } = await readJson(req);
-      const l = db.prepare("select * from partner_logins where email = ? and disabled = 0").get(String(email || "").trim().toLowerCase());
-      if (!checkPassword(String(password || ""), l?.pw_hash)) { attempts.get(ip).push(Date.now()); throw new Bad("Wrong email or password.", 401); }
+      const { link, password } = await readJson(req);
+      const l = db.prepare("select * from partner_links where slug = ?").get(String(link || "").trim().toLowerCase());
+      if (!checkPassword(String(password || ""), l?.pw_hash)) { attempts.get(ip).push(Date.now()); throw new Bad("Wrong password.", 401); }
       const sp = db.prepare("select payment_status from sponsors where id = ?").get(l.sponsor_id);
-      if (sp?.payment_status !== "paying") throw new Bad("This view is for paid partners. Please contact Bitcoin Ekasi.", 403);
+      if (sp?.payment_status !== "paying") throw new Bad("This page is for paid partners. Please contact Bitcoin Ekasi.", 403);
       const token = crypto.randomBytes(32).toString("base64url");
-      db.prepare("insert into partner_sessions(token_hash, login_id, expires_at) values (?,?,?)").run(sha256(token), l.id, Date.now() + SESSION_DAYS * 864e5);
+      db.prepare("insert into partner_sessions(token_hash, sponsor_id, expires_at) values (?,?,?)").run(sha256(token), l.sponsor_id, Date.now() + SESSION_DAYS * 864e5);
       db.prepare("delete from partner_sessions where expires_at < ?").run(Date.now());
-      db.prepare("update partner_logins set last_login_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') where id = ?").run(l.id);
+      db.prepare("update partner_links set last_login_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') where sponsor_id = ?").run(l.sponsor_id);
       setCookie(res, token, SESSION_DAYS * 86400);
-      audit({ id: null, email: l.email }, "partner_logins", l.id, "LOGIN", null, null);
+      audit({ id: null, email: "partner link " + l.slug }, "partner_links", l.sponsor_id, "LOGIN", null, null);
       return send(res, 200, { ok: true });
     }
     if (p === "/api/partner/logout" && method === "POST") {
@@ -103,44 +103,58 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
       setCookie(res, "", 0);
       return send(res, 200, { ok: true });
     }
+    // Which sponsor a private link belongs to (name only), so the page can say whose it is before sign-in.
+    const who = p.match(/^\/api\/partner\/link\/([a-zA-Z0-9-]{2,40})$/);
+    if (who && method === "GET") {
+      const r = db.prepare("select sp.name from partner_links l join sponsors sp on sp.id = l.sponsor_id where l.slug = ?").get(who[1].toLowerCase());
+      if (!r) throw new Bad("This link doesn't exist. Please check it with Bitcoin Ekasi.", 404);
+      return send(res, 200, { sponsor: r.name });
+    }
     const u = current(req);
     if (!u) throw new Bad("Please sign in.", 401);
-    if (!isPaid(u)) throw new Bad("This view is for paid partners. Please contact Bitcoin Ekasi.", 403);
+    if (!isPaid(u)) throw new Bad("This page is for paid partners. Please contact Bitcoin Ekasi.", 403);
     if (p === "/api/partner/progress" && method === "GET") return send(res, 200, progress(u));
     throw new Bad("Not found", 404);
   }
 
-  /* -------------------------------------------------------------- admin: accounts for a sponsor */
+  /* -------------------------------------------------------------- admin: each sponsor's private link and password */
   const newPassword = () => crypto.randomBytes(9).toString("base64url").replace(/[-_]/g, "x");   // 12 letters and digits
+  const slugOf = v => String(v || "").trim().toLowerCase();
   async function adminRoutes(req, res, p, method, user) {
-    if (p === "/api/partner-logins" && method === "GET")
-      return send(res, 200, db.prepare("select id, sponsor_id, email, disabled, last_login_at, created_at from partner_logins order by created_at").all()
-        .map(r => ({ ...r, disabled: !!r.disabled })));
-    if (p === "/api/partner-logins" && method === "POST") {
-      const { sponsor_id, email } = await readJson(req);
-      const mail = String(email || "").trim().toLowerCase();
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) throw new Bad("That email address doesn't look right.");
-      if (!db.prepare("select 1 from sponsors where id = ?").get(sponsor_id)) throw new Bad("Sponsor not found.", 404);
-      if (db.prepare("select 1 from partner_logins where email = ?").get(mail)) throw new Bad("That email already has a partner account.");
-      const id = crypto.randomUUID(), password = newPassword();
-      db.prepare("insert into partner_logins(id, sponsor_id, email, pw_hash) values (?,?,?,?)").run(id, sponsor_id, mail, hashPassword(password));
-      audit(user, "partner_logins", id, "INSERT", null, { sponsor_id, email: mail });
-      return send(res, 201, { id, sponsor_id, email: mail, disabled: false, password });
-    }
-    const m = p.match(/^\/api\/partner-logins\/([\w-]{8,64})(\/reset)?$/);
+    if (p === "/api/partner-links" && method === "GET")
+      return send(res, 200, db.prepare("select sponsor_id, slug, last_login_at, created_at from partner_links order by slug").all());
+    const m = p.match(/^\/api\/partner-links\/([\w-]{1,64})(\/password)?$/);
     if (!m) return false;
-    const l = db.prepare("select * from partner_logins where id = ?").get(m[1]);
-    if (!l) throw new Bad("Not found", 404);
+    const sponsorId = m[1];
+    if (!db.prepare("select 1 from sponsors where id = ?").get(sponsorId)) throw new Bad("Sponsor not found.", 404);
+    const l = db.prepare("select * from partner_links where sponsor_id = ?").get(sponsorId);
+    // Make the link, or change its name. A new link comes with a new password, shown once.
+    if (!m[2] && method === "PUT") {
+      const slug = slugOf((await readJson(req)).slug);
+      if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(slug)) throw new Bad("Use 2 to 40 small letters, numbers or dashes, for example aqua.");
+      const other = db.prepare("select sponsor_id from partner_links where slug = ?").get(slug);
+      if (other && other.sponsor_id !== sponsorId) throw new Bad("Another sponsor already has that link.");
+      if (l) {
+        db.prepare("update partner_links set slug = ? where sponsor_id = ?").run(slug, sponsorId);
+        audit(user, "partner_links", sponsorId, "UPDATE", { slug: l.slug }, { slug });
+        return send(res, 200, { sponsor_id: sponsorId, slug });
+      }
+      const password = newPassword();
+      db.prepare("insert into partner_links(sponsor_id, slug, pw_hash) values (?,?,?)").run(sponsorId, slug, hashPassword(password));
+      audit(user, "partner_links", sponsorId, "INSERT", null, { slug });
+      return send(res, 201, { sponsor_id: sponsorId, slug, password });
+    }
+    if (!l) throw new Bad("This sponsor has no private link yet.", 404);
     if (m[2] && method === "POST") {
       const password = newPassword();
-      db.prepare("update partner_logins set pw_hash = ? where id = ?").run(hashPassword(password), l.id);
-      db.prepare("delete from partner_sessions where login_id = ?").run(l.id);
-      audit(user, "partner_logins", l.id, "PASSWORD", null, null);
+      db.prepare("update partner_links set pw_hash = ? where sponsor_id = ?").run(hashPassword(password), sponsorId);
+      db.prepare("delete from partner_sessions where sponsor_id = ?").run(sponsorId);
+      audit(user, "partner_links", sponsorId, "PASSWORD", null, null);
       return send(res, 200, { password });
     }
     if (!m[2] && method === "DELETE") {
-      db.prepare("delete from partner_logins where id = ?").run(l.id);
-      audit(user, "partner_logins", l.id, "DELETE", { sponsor_id: l.sponsor_id, email: l.email }, null);
+      db.prepare("delete from partner_links where sponsor_id = ?").run(sponsorId);
+      audit(user, "partner_links", sponsorId, "DELETE", { slug: l.slug }, null);
       return send(res, 200, { ok: true });
     }
     return false;

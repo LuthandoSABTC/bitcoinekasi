@@ -584,7 +584,7 @@ pages.sponsor = id => {
       return `<div class="card"><div class="head" style="margin:0"><h2>Video post on the public report</h2><a class="btn small" href="#/video/${v ? v.id : "new?sponsor=" + s.id}">${v ? "Edit" : "Add"}</a></div>
       <p class="muted" style="margin:0">${v ? esc([v.video_on ? "Posted " + fmtDate(v.video_on) : v.coming_soon ? "Coming soon" : "No date", v.impressions != null ? fmtSats(v.impressions) + " impressions" : "", v.views != null ? fmtSats(v.views) + " views" : ""].filter(Boolean).join(" · "))
         : "Not added yet. The public report shows the draft's text for paid partners until you add it."}</p></div>`; })()}
-    <div class="card" id="plogins"><h2>Partner sign-in</h2><p class="muted" style="margin:0">Loading…</p></div>
+    <div class="card" id="plogins"><h2>Private partner link</h2><p class="muted" style="margin:0">Loading…</p></div>
     <div class="card"><div class="head" style="margin:0"><h2>Contacts</h2><a class="btn small" href="#/contact/new?sponsor=${s.id}">Add contact</a></div>
       ${contacts.length ? `<div class="list">${contacts.map(c => `<a class="item" href="#/contact/${c.id}"><div class="main"><b>${esc(c.name)}</b><small>${esc([c.email, c.chat].filter(Boolean).join(" · ") || "No details")}</small></div></a>`).join("")}</div>` : '<p class="muted" style="margin:0">No contacts yet.</p>'}</div>`}`);
   if (!isNew) drawPartnerLogins(s);
@@ -892,38 +892,43 @@ pages.sections = async () => {
   drawRows();
 };
 
-/* ============================================================ partner sign-in (/dashboard/partners/)
+/* ============================================================ private partner link per sponsor (/painted-shacks-paid-partner-<name>)
    Paid sponsors sign in to follow each family's lessons and inspections (shack numbers only). */
 async function drawPartnerLogins(s) {
   const box = $("#plogins");
   if (!box) return;
-  let list = [];
-  if (!DEMO) { try { list = (await call("GET", "/api/partner-logins")).filter(l => l.sponsor_id === s.id); } catch (err) { box.innerHTML = `<h2>Partner sign-in</h2><p class="muted">${esc(friendlyError(err))}</p>`; return; } }
+  let l = null;
+  if (!DEMO) { try { l = (await call("GET", "/api/partner-links")).find(x => x.sponsor_id === s.id) || null; } catch (err) { box.innerHTML = `<h2>Private partner link</h2><p class="muted">${esc(friendlyError(err))}</p>`; return; } }
   const paid = s.payment_status === "paying";
-  box.innerHTML = `<h2>Partner sign-in</h2>
-    <p class="muted" style="margin:0">Lets ${esc(s.name)} see each family's lessons and cleaning inspections at <a href="/dashboard/partners/" target="_blank" rel="noopener">${esc(location.host)}/dashboard/partners</a>, by shack number only (no names, phones or wallets).
+  const suggest = (String(s.name || "").toLowerCase().match(/[a-z0-9]+/) || ["partner"])[0];
+  const url = slug => `${location.origin}/painted-shacks-paid-partner-${slug}`;
+  box.innerHTML = `<h2>Private partner link</h2>
+    <p class="muted" style="margin:0">${esc(s.name)}'s own page with a password: each family's lessons and cleaning checks by shack number (no names, phones or wallets) and how their video post did.
       ${paid ? "" : `<b>Only works while the payment status is Paying.</b>`}</p>
-    ${list.length ? `<div class="list">${list.map(l => `<div class="item"><div class="main"><b>${esc(l.email)}</b><small>${l.last_login_at ? "Last signed in " + fmtDate(l.last_login_at.slice(0, 10)) : "Not signed in yet"}</small></div>
-      <div class="end"><button class="btn ghost small" type="button" data-reset="${l.id}">New password</button><button class="btn danger small" type="button" data-remove="${l.id}">Remove</button></div></div>`).join("")}</div>` : ""}
-    <form id="plf" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><label class="fld" style="flex:1;min-width:200px">Partner's email<input type="email" name="email" required></label><button class="btn small" type="submit">Create sign-in</button></form>
+    ${l ? `<div class="list"><div class="item"><div class="main"><b><a href="${esc(url(l.slug))}" target="_blank" rel="noopener">${esc(url(l.slug))}</a></b><small>${l.last_login_at ? "Last opened " + fmtDate(l.last_login_at.slice(0, 10)) : "Not opened yet"}</small></div>
+      <div class="end"><button class="btn ghost small" type="button" id="plcopy">Copy link</button><button class="btn ghost small" type="button" id="plreset">New password</button><button class="btn danger small" type="button" id="plremove">Turn off</button></div></div></div>` : ""}
+    <form id="plf" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><label class="fld" style="flex:1;min-width:200px">Link name<input type="text" name="slug" required pattern="[a-z0-9][a-z0-9-]{1,39}" value="${esc(l ? l.slug : suggest)}"><span class="hint">Small letters, numbers or dashes. The link ends in painted-shacks-paid-partner-<i>name</i>.</span></label><button class="btn small" type="submit">${l ? "Change link name" : "Make link and password"}</button></form>
     <p class="hint" id="plpw" style="margin:0" hidden></p>`;
-  const showPw = (email, pw) => { const h = $("#plpw"); h.hidden = false; h.innerHTML = `Password for <b>${esc(email)}</b>: <code style="font-size:15px">${esc(pw)}</code>. Send it to them privately. It won't be shown again.`; };
+  const showPw = (slug, pw) => { const h = $("#plpw"); h.hidden = false; h.innerHTML = `Link: <b>${esc(url(slug))}</b><br>Password: <code style="font-size:15px">${esc(pw)}</code><br>Send both to ${esc(s.name)} privately. The password won't be shown again.`; };
   $("#plf").addEventListener("submit", async e => {
     e.preventDefault();
-    const email = new FormData(e.target).get("email");
-    try { const r = await call("POST", "/api/partner-logins", {sponsor_id: s.id, email}); await drawPartnerLogins(s); showPw(r.email, r.password); }
+    const slug = String(new FormData(e.target).get("slug") || "").trim().toLowerCase();
+    if (l && slug !== l.slug && !confirm(`Change the link to ${url(slug)}? The old link stops working.`)) return;
+    try { const r = await call("PUT", `/api/partner-links/${s.id}`, {slug}); await drawPartnerLogins(s); if (r.password) showPw(r.slug, r.password); else toast("Link changed"); }
     catch (err) { toast(friendlyError(err), true); }
   });
-  box.querySelectorAll("[data-reset]").forEach(b => b.addEventListener("click", async () => {
-    if (!confirm("Make a new password? The old one stops working.")) return;
-    try { const r = await call("POST", `/api/partner-logins/${b.dataset.reset}/reset`, {}); showPw(list.find(l => l.id === b.dataset.reset).email, r.password); }
+  if (!l) return;
+  $("#plcopy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(url(l.slug)); toast("Link copied"); } catch { toast("Copy didn't work. Select the link instead.", true); } });
+  $("#plreset").addEventListener("click", async () => {
+    if (!confirm("Make a new password? The old one stops working and anyone signed in is signed out.")) return;
+    try { const r = await call("POST", `/api/partner-links/${s.id}/password`, {}); showPw(l.slug, r.password); }
     catch (err) { toast(friendlyError(err), true); }
-  }));
-  box.querySelectorAll("[data-remove]").forEach(b => b.addEventListener("click", async () => {
-    if (!confirm("Remove this sign-in?")) return;
-    try { await call("DELETE", `/api/partner-logins/${b.dataset.remove}`); await drawPartnerLogins(s); toast("Removed"); }
+  });
+  $("#plremove").addEventListener("click", async () => {
+    if (!confirm(`Turn off ${s.name}'s partner link? It stops working at once.`)) return;
+    try { await call("DELETE", `/api/partner-links/${s.id}`); await drawPartnerLogins(s); toast("Link turned off"); }
     catch (err) { toast(friendlyError(err), true); }
-  }));
+  });
 }
 
 /* ============================================================ public report (/dashboard)

@@ -186,7 +186,7 @@ async function handle(req, res) {
 
   if (p === "/api/health") return send(res, 200, { ok: true });
 
-  // Partner view (/dashboard/partners/): paid sponsors only, their own sign-in. See partner.js.
+  // Partner view (private link per paid sponsor): paid sponsors only, their own password. See partner.js.
   if (p.startsWith("/api/partner/")) return partner.routes(req, res, p, method);
 
   // Owner learning app (/learn): owners sign in with shack number + PIN, separate from staff accounts.
@@ -280,8 +280,8 @@ async function handle(req, res) {
     audit(user, "dash_map", "1", "UPDATE", null, out);
     return send(res, 200, out);
   }
-  // Sign-ins for paid partners (one or more per sponsor).
-  if (p.startsWith("/api/partner-logins") && await partner.adminRoutes(req, res, p, method, user)) return;
+  // Each paid sponsor's private partner link and password.
+  if (p.startsWith("/api/partner-links") && await partner.adminRoutes(req, res, p, method, user)) return;
 
   // Public report settings (signed agreements, money left over from last year, wall statuses, questions, draft note).
   if (p === "/api/report-settings" && method === "GET") return send(res, 200, publicData.reportSettings());
