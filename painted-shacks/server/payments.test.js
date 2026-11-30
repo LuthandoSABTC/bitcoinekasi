@@ -155,8 +155,8 @@ test("drafting a month sends nothing", async () => {
 test("weeks set the amount, capped at the monthly maximum", async () => {
   const lines = (await api("GET", `/api/payout-batches/${batch}`)).data.lines;
   const id = o => lines.find(l => l.owner_id === o).id;
-  assert.equal((await api("PATCH", `/api/payouts/${id("owner-o1")}`, { weeks_earned: 4 })).data.amount_sats, 38000);  // 4 × 7,000 + 10,000 data bonus
-  assert.equal((await api("PATCH", `/api/payouts/${id("owner-o2")}`, { weeks_earned: 3 })).data.amount_sats, 31000);
+  assert.equal((await api("PATCH", `/api/payouts/${id("owner-o1")}`, { weeks_earned: 4 })).data.amount_sats, 30000);  // 4 × 7,000 + 2,000 data bonus
+  assert.equal((await api("PATCH", `/api/payouts/${id("owner-o2")}`, { weeks_earned: 3 })).data.amount_sats, 23000);
   assert.equal((await api("PATCH", `/api/payouts/${id("owner-o3")}`, { weeks_earned: 4 })).status, 200);
   assert.equal((await api("PATCH", `/api/payouts/${id("owner-o4")}`, { weeks_earned: 4 })).status, 200);
   assert.equal((await api("PATCH", `/api/payouts/${id("owner-o1")}`, { weeks_earned: 5 })).status, 400);
@@ -216,7 +216,7 @@ test("approve and send pays only good lines, once", async () => {
   assert.equal(by("owner-o1").fee_sats, 2);
   assert.equal(by("owner-o2").status, "paid");
   assert.equal(by("owner-o4").status, "pending");            // no address: skipped
-  assert.deepEqual(world.sent.sort(), [31000, 38000]);
+  assert.deepEqual(world.sent.sort(), [23000, 30000]);
   // Approving the same lines again does nothing.
   const again = await api("POST", "/api/payouts/approve", { ids: [by("owner-o1").id], password: "correct horse battery" });
   assert.equal(again.data.approved, 0);
@@ -349,7 +349,7 @@ test("pay day can be moved for one month (December 2026 is paid on 30 December)"
 test("monthly data bonus: added only for owners who earned a week, kept on the line, changeable in settings", async () => {
   const lines = (await api("GET", `/api/payout-batches/${batch}`)).data.lines;
   const by = o => lines.find(l => l.owner_id === o);
-  assert.equal(by("owner-o1").data_bonus_sats, 10000);
+  assert.equal(by("owner-o1").data_bonus_sats, 2000);
   assert.equal(by("owner-o5").data_bonus_sats, 0);           // 0 weeks: no learning sats and no bonus
   assert.equal(by("owner-o5").amount_sats, 0);
   const pw = "correct horse battery";
@@ -357,8 +357,8 @@ test("monthly data bonus: added only for owners who earned a week, kept on the l
   assert.equal((await api("PATCH", "/api/payments/settings", { password: pw, data_bonus_sats: 12000 })).data.data_bonus_sats, 12000);
   const o4 = by("owner-o4");                                   // still waiting: a change of weeks uses the new bonus
   assert.equal((await api("PATCH", `/api/payouts/${o4.id}`, { weeks_earned: 2 })).data.amount_sats, 2 * 7000 + 12000);
-  assert.equal((await api("GET", `/api/payout-batches/${batch}`)).data.lines.find(l => l.owner_id === "owner-o1").amount_sats, 38000); // paid lines keep their amount
+  assert.equal((await api("GET", `/api/payout-batches/${batch}`)).data.lines.find(l => l.owner_id === "owner-o1").amount_sats, 30000); // paid lines keep their amount
   const csv = (await api("GET", "/api/reports/payouts.csv")).data;
   assert.match(csv, /Data bonus \(sats\)/);
-  await api("PATCH", "/api/payments/settings", { password: pw, data_bonus_sats: 10000 });
+  await api("PATCH", "/api/payments/settings", { password: pw, data_bonus_sats: 2000 });
 });

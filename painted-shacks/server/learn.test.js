@@ -175,14 +175,14 @@ test("payout batch takes weeks from the app; an admin change sticks until reset"
   let r = await api("admin", "POST", "/api/payout-batches", { period });
   assert.equal(r.status, 200);
   const line = o => q("select * from payouts where owner_id = ? and period = ?").get(o, period);
-  assert.equal(line(owner1).weeks_earned, 3); assert.equal(line(owner1).amount_sats, 31000);
-  assert.equal(line(owner2).weeks_earned, 1); assert.equal(line(owner2).amount_sats, 17000);
+  assert.equal(line(owner1).weeks_earned, 3); assert.equal(line(owner1).amount_sats, 23000);
+  assert.equal(line(owner2).weeks_earned, 1); assert.equal(line(owner2).amount_sats, 9000);
   assert.equal(line("own00003").weeks_earned, 0);
   // More weeks finished before approval: redraft brings them in.
   add(owner1, 4); add(owner1, 5);
   r = await api("admin", "POST", "/api/payout-batches", { period });
   assert.equal(r.data.updated, 1);
-  assert.equal(line(owner1).weeks_earned, 4, "capped at 4 weeks a month"); assert.equal(line(owner1).amount_sats, 38000);
+  assert.equal(line(owner1).weeks_earned, 4, "capped at 4 weeks a month"); assert.equal(line(owner1).amount_sats, 30000);
   // Admin sets weeks by hand: the app no longer changes that line...
   await api("admin", "PATCH", `/api/payouts/${line(owner2).id}`, { weeks_earned: 2 });
   add(owner2, 2); add(owner2, 3);

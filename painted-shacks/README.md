@@ -121,7 +121,7 @@ cd /opt/painted-shacks/server && sudo -u painted-shacks DB_PATH=/var/lib/painted
 ## Payments (Lightning payouts to owners)
 
 - Owners earn 7,000 sats per finished week (lesson and quiz in the app), up to 28,000 sats a month. Change it under Payments > Settings.
-- Monthly data bonus: owners who earned at least one week also get 10,000 sats on the same payment, so they can buy their own SateNet internet data (they pay bitcoinekasi@blink.sv over Lightning from their wallet). Set it, or 0 to switch it off, under Payments > Settings. The bonus is shown on each line and in the payouts CSV.
+- Monthly data bonus: owners who earned at least one week also get 2,000 sats on the same payment (enough for four R5 SateNet vouchers), so they can buy their own SateNet internet data (they pay bitcoinekasi@blink.sv over Lightning from their wallet). Set it, or 0 to switch it off, under Payments > Settings. The bonus is shown on each line and in the payouts CSV.
 - Learning sats are paid only when **both** are done: the lessons, and a passed cleaning check. The newest inspection of each of the owner's shacks in the 35 days before pay day must say "clean". The payout list shows each shack's check next to the owner. An admin can press **Pay anyway** with a written reason (saved with their name); the line still needs approval. Bonus and correction payments don't need a cleaning check.
 - Pay day is the **last Friday** of the month. Two days before, the server drafts that month's list (one line per active owner). Nothing is sent.
 - Weeks come from the learning app. An admin checks the weeks per owner, then presses **Approve and send** and types their password. Only then does the server pay.
