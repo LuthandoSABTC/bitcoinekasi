@@ -258,6 +258,11 @@ function init(ctx) {
     });
   }
 
+  // Where owners pay for SateNet data vouchers, or null when the admin switched it off.
+  function dataShop() {
+    const s = settings();
+    return s.data_address ? { address: s.data_address, voucher_sats: s.data_voucher_sats, voucher_rand: s.data_voucher_rand } : null;
+  }
   function myPeriod(ownerId) {
     const s = pay.settings(), period = payPeriodFor(saToday());
     const weeks = pay.weeksEarned(ownerId, period);
@@ -326,7 +331,7 @@ function init(ctx) {
       const shacks = db.prepare("select shack_no from shacks where owner_id = ? order by shack_no").all(owner.id).map(r => r.shack_no);
       const st = ownerState(owner.id);
       return send(res, 200, { name: owner.full_name, shacks, lightning_address: owner.lightning_address, language: owner.preferred_language,
-        total_weeks: settings().total_weeks, ...st, this_month: myPeriod(owner.id), today: saToday() });
+        total_weeks: settings().total_weeks, ...st, this_month: myPeriod(owner.id), today: saToday(), data_shop: dataShop() });
     }
     if (p === "/api/learn/pin" && method === "POST") {
       const b = await readJson(req);
@@ -599,11 +604,16 @@ function init(ctx) {
 
     if (p === "/api/learn-admin/settings" && method === "PATCH") {
       const b = await readJson(req), before = settings(), upd = {};
-      for (const k of ["questions_shown", "pass_correct", "total_weeks", "one_per_week", "demo_weeks"]) {
+      for (const k of ["questions_shown", "pass_correct", "total_weeks", "one_per_week", "demo_weeks", "data_voucher_sats", "data_voucher_rand"]) {
         if (b[k] === undefined) continue;
         const v = k === "one_per_week" ? (b[k] ? 1 : 0) : Number(b[k]);
         if (!Number.isInteger(v) || v < 0) throw new Bad(`${k} must be a whole number`);
         upd[k] = v;
+      }
+      if (b.data_address !== undefined) {
+        const a = String(b.data_address || "").trim().toLowerCase();
+        if (a && !/^[a-z0-9._-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(a)) throw new Bad("The data payment address must be a Lightning address like bitcoinekasi@blink.sv.");
+        upd.data_address = a || null;
       }
       if (b.start_date !== undefined) {
         const d = b.start_date ? String(b.start_date) : null;
@@ -612,6 +622,7 @@ function init(ctx) {
       }
       const next = { ...before, ...upd };
       if (next.demo_weeks > 5) throw new Bad("Practice can show at most 5 weeks.");
+      if (next.data_voucher_sats < 1 || next.data_voucher_sats > 100000) throw new Bad("A data voucher must cost 1 to 100,000 sats.");
       if (next.total_weeks < 1 || next.total_weeks > MAX_WEEKS) throw new Bad(`The course can have 1 to ${MAX_WEEKS} weeks.`);
       if (next.pass_correct > next.questions_shown) throw new Bad("The pass mark can't be more than the number of questions shown.");
       if (Object.keys(upd).length)

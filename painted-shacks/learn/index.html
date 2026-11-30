@@ -44,6 +44,7 @@ h1{font-size:24px;line-height:1.2;margin:4px 0 12px}
 .btn{display:flex;width:100%;justify-content:center;align-items:center;gap:8px;border:0;border-radius:14px;padding:16px 18px;font-weight:700;font-size:18px;background:var(--orange);color:var(--ink);text-decoration:none;min-height:56px}
 .btn.dark{background:var(--fg);color:#fff}
 .btn.ghost{background:var(--card);border:2px solid var(--line);color:var(--fg)}
+.btn.databtn{margin-top:14px;background:var(--ink);color:#fff}
 .btn:disabled{opacity:.55}
 .row{display:flex;gap:10px}
 .row>*{flex:1}
@@ -118,6 +119,7 @@ input.pin{letter-spacing:.4em;font-variant-numeric:tabular-nums}
 <body>
 <div class="wrap" id="app"><p class="muted center" style="margin-top:40vh">…</p></div>
 <script src="lesson-render.js"></script>
+<script src="qrcode.js"></script>
 <script>
 "use strict";
 /* ============================================================ words (isiXhosa first, English second) */
@@ -129,6 +131,10 @@ const T = {
     hello: n => n ? `Molo, ${n}` : "Molo!", month: m => `Imali ka-${m}`, earned: "sats ozifumeneyo",
     of_max: (w, m, s) => `${w} kwiiveki ezi-${m} · ukuya kuthi ga kwi-${s} sats`, payday: d => `Ihlawulwa ngoLwesihlanu ${d}`,
     after_cut: d => `Iiveki ozigqibayo emva komhla we-${d} zibalelwa kwinyanga elandelayo.`,
+    buy_data: "📶 Thenga i-data", data_title: "Thenga i-data ye-SateNet", data_how: "Hlawula iBitcoin Ekasi ngee-sats zakho. Ivawutsha nganye ye-SateNet yi-R",
+    data_pick: "Zingaphi iivawutsha?", data_vouchers: n => n === 1 ? "ivawutsha e-1" : `iivawutsha ezi-${n}`, data_pay: s => `Hlawula ${s} sats`,
+    data_open: "Vula i-wallet yam", data_copy: "Kopa idilesi", data_copied: "Ikopiwe", data_scan: "Okanye skena le khowudi nge-wallet yakho:",
+    data_steps: (s, shack) => [`Vula i-wallet yakho, ubhale **${s} sats**.`, `Kwinqaku (comment), bhala **${shack}** ukuze sazi ukuba yeyakho.`, "Ivawutsha yakho ye-SateNet ithunyelwa ngumphathi weBitcoin Ekasi emva kokuba intlawulo ifikile."],
     bonus_got: s => `Kubandakanya i-${s} sats ye-data (iivawutsha ze-SateNet).`, bonus_next: s => `Gqiba iveki enye kule nyanga, ufumane ne-${s} sats ye-data (SateNet).`,
     your_lesson: "Isifundo sakho", week: n => `Iveki ${n}`, start: "Qala ukufunda", cont: "Qhubeka ufunde", quiz: "Phendula imibuzo",
     starts: d => `Izifundo ziqala ngomhla we-${d}. Sobonana ngoko!`,
@@ -158,6 +164,10 @@ const T = {
     hello: n => n ? `Hello, ${n}` : "Hello!", month: m => `${m} money`, earned: "sats earned",
     of_max: (w, m, s) => `${w} of ${m} weeks · up to ${s} sats`, payday: d => `Paid on Friday ${d}`,
     after_cut: d => `Weeks you finish after ${d} count for next month.`,
+    buy_data: "📶 Buy data", data_title: "Buy SateNet data", data_how: "Pay Bitcoin Ekasi with your sats. Each SateNet voucher is R",
+    data_pick: "How many vouchers?", data_vouchers: n => n === 1 ? "1 voucher" : `${n} vouchers`, data_pay: s => `Pay ${s} sats`,
+    data_open: "Open my wallet", data_copy: "Copy address", data_copied: "Copied", data_scan: "Or scan this code with your wallet:",
+    data_steps: (s, shack) => [`Open your wallet and type **${s} sats**.`, `In the note (comment), write **${shack}** so we know it's yours.`, "The Bitcoin Ekasi admin sends your SateNet voucher once the payment arrives."],
     bonus_got: s => `Includes ${s} sats for data (SateNet vouchers).`, bonus_next: s => `Finish one week this month to also get ${s} sats for data (SateNet).`,
     your_lesson: "Your lesson", week: n => `Week ${n}`, start: "Start reading", cont: "Continue reading", quiz: "Answer the questions",
     starts: d => `Lessons start on ${d}. See you then!`,
@@ -298,6 +308,7 @@ async function home() {
       <div class="bar">${Array.from({ length: tm.max_weeks }, (_, i) => `<i class="${i < tm.paid_weeks ? "on" : ""}"></i>`).join("")}</div>
       <div style="font-weight:600">${t("of_max", tm.paid_weeks, tm.max_weeks, sats(tm.max_weeks * tm.sats_per_week + (tm.data_bonus || 0)))}</div>
       ${tm.data_bonus ? `<div style="font-size:15px">📶 ${t(tm.data_bonus_sats ? "bonus_got" : "bonus_next", sats(tm.data_bonus))}</div>` : ""}
+      ${m.data_shop ? `<a class="btn databtn" href="#/data">${t("buy_data")}</a>` : ""}
       <div style="font-size:15px">${t("payday", day(tm.pay_date))}</div></div>
     <div class="card"><h2>${t("progress")}</h2><div style="font-weight:700">${t("weeks_of", m.done_count, m.total_weeks)}</div>
       ${nowTerm ? `<div class="termhead">${t("term_of", nowTerm.n, ts.length)}</div>
@@ -411,6 +422,35 @@ function result(r) {
 }
 
 /* ---------- money */
+/* ---------- buy data: the owner pays Bitcoin Ekasi's Lightning address from their own wallet */
+async function buyData(n) {
+  let m; try { m = await loadMe(true); } catch (e) { return; }
+  const shop = m.data_shop;
+  if (!shop) { location.hash = "#/money"; return; }
+  n = [1, 2, 4].includes(Number(n)) ? Number(n) : 4;
+  const total = n * shop.voucher_sats, uri = "lightning:" + shop.address;
+  const shack = m.shacks?.length ? t("shack", m.shacks[0]) : (m.name || "");
+  let qr = "";
+  try { const q = qrcode(0, "M"); q.addData(uri.toUpperCase()); q.make(); qr = q.createDataURL(6, 2); } catch (e) {}
+  const bold = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  render(`<h1>${t("data_title")}</h1>
+    <div class="card"><p style="margin:0 0 12px">${t("data_how")}${shop.voucher_rand} (${sats(shop.voucher_sats)} sats).</p>
+      <h2>${t("data_pick")}</h2>
+      <div class="row" style="flex-wrap:wrap">${[1, 2, 4].map(k => `<a class="btn ${k === n ? "" : "ghost"}" style="flex:1;flex-direction:column;gap:2px;min-width:90px" href="#/data/${k}">${t("data_vouchers", k)}<small>${sats(k * shop.voucher_sats)} sats</small><small>R${k * shop.voucher_rand}</small></a>`).join("")}</div></div>
+    <div class="card">
+      <ol style="margin:0 0 14px;padding-left:22px;display:grid;gap:8px">${t("data_steps", sats(total), shack).map(x => `<li>${bold(x)}</li>`).join("")}</ol>
+      <a class="btn" href="${esc(uri)}">⚡ ${t("data_open")} · ${t("data_pay", sats(total))}</a>
+      <div class="mono" style="font-weight:700;text-align:center;margin:14px 0 8px;word-break:break-all">${esc(shop.address)}</div>
+      <button class="btn ghost" id="copyaddr">${t("data_copy")}</button>
+      ${qr ? `<p class="muted" style="margin:16px 0 8px;font-size:15px">${t("data_scan")}</p><img src="${qr}" alt="QR: ${esc(shop.address)}" style="display:block;margin:0 auto;width:220px;height:220px;image-rendering:pixelated;background:#fff;border-radius:12px;padding:8px">` : ""}
+    </div>`, "#/money");
+  $("#copyaddr").addEventListener("click", async e => {
+    try { await navigator.clipboard.writeText(shop.address); }
+    catch { const ta = document.createElement("textarea"); ta.value = shop.address; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+    e.target.textContent = t("data_copied") + " ✓";
+  });
+}
+
 async function money() {
   let m, rows;
   try { [m, rows] = await Promise.all([loadMe(true), call("GET", "/api/learn/payouts")]); } catch (e) { return; }
@@ -421,7 +461,8 @@ async function money() {
     <div class="card hero"><h2>${t("month", monthOf(m.this_month.period))}</h2><div class="big">${sats(m.this_month.sats)} <span style="font-size:18px">sats</span></div>
       <div style="font-size:15px">${t("payday", day(m.this_month.pay_date))}</div>
       ${m.this_month.data_bonus ? `<div style="font-size:15px">📶 ${t(m.this_month.data_bonus_sats ? "bonus_got" : "bonus_next", sats(m.this_month.data_bonus))}</div>` : ""}
-      <div style="font-size:14px;margin-top:6px">${t("after_cut", day(m.this_month.counts_until))}</div></div>
+      <div style="font-size:14px;margin-top:6px">${t("after_cut", day(m.this_month.counts_until))}</div>
+      ${m.data_shop ? `<a class="btn databtn" href="#/data">${t("buy_data")}</a>` : ""}</div>
     <h2 style="font-size:15px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em">${t("payouts")}</h2>
     <div class="list">${rows.length ? rows.map(r => { const [l, c] = st(r.status); return `<div class="item"><div class="m"><b>${sats(r.amount_sats)} sats</b>
       <small>${r.period ? monthOf(r.period) + " " + r.period.slice(0, 4) : ""}${r.weeks_earned != null ? " · " + t("weeks_n", r.weeks_earned) : ""}${r.paid_at ? " · " + day(r.paid_at.slice(0, 10)) : ""}</small></div>
@@ -464,6 +505,7 @@ function route() {
   if (page === "quiz") return quizState && quizState.week_no === Number(a) ? question() : quizIntro(Number(a));
   if (page === "weeks") return weeks();
   if (page === "money") return money();
+  if (page === "data") return buyData(a);
   if (page === "me") return settingsPage();
   return home();
 }

@@ -227,6 +227,9 @@ create table if not exists learn_settings (
   total_weeks      integer not null default 104 check (total_weeks between 1 and 104),
   start_date       text default '2026-12-01',  -- week 1 opens on this day (SA time); empty = open now
   demo_weeks       integer not null default 2, -- practice mode on the sign-in page: first N weeks, no sats; 0 = off
+  data_address     text default 'bitcoinekasi@blink.sv', -- owners pay here for SateNet data vouchers ("Buy data" in the owner app); empty = no button
+  data_voucher_sats integer not null default 500,           -- price of one voucher in sats
+  data_voucher_rand integer not null default 5,             -- what one voucher is worth in rand (shown to owners)
   updated_at       text not null default (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 insert or ignore into learn_settings(id) values (1);
@@ -486,6 +489,11 @@ function open(file) {
       login_id    text not null references partner_logins(id) on delete cascade,
       expires_at  integer not null)`);
   }
+  // 2026-11-30: "Buy data" in the owner app: owners pay Bitcoin Ekasi in sats for SateNet data vouchers.
+  if (!db.prepare("select 1 from pragma_table_info('learn_settings') where name = 'data_address'").get())
+    db.exec(`alter table learn_settings add column data_address text default 'bitcoinekasi@blink.sv';
+             alter table learn_settings add column data_voucher_sats integer not null default 500;
+             alter table learn_settings add column data_voucher_rand integer not null default 5;`);
   // 2026-11-27: the course grows from 20 to 104 weeks (two years) with review weeks. SQLite can't change a check, so rebuild.
   const sqlOf = t => db.prepare("select sql from sqlite_master where type = 'table' and name = ?").get(t).sql;
   if (/between 1 and 60/.test(sqlOf("lessons")) || /between 1 and 60/.test(sqlOf("learn_settings"))) {
