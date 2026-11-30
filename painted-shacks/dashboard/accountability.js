@@ -151,7 +151,6 @@
       const draft = D.posts.find(x => x.match.test(p.name)), site = safeUrl(p.website) || (draft && safeUrl(draft.site));
       // The video post typed in the admin app; the draft's until then.
       const v = p.video, extra = v ? { video: v.on ? day(v.on) : null, x: safeUrl(v.x), nostr: safeUrl(v.nostr), soon: v.coming_soon && !v.x && !v.nostr, real: true } : draft;
-      const posts = (p.posts || []).map(safeUrl).filter(Boolean);
       let h = '<div class="card"><h3>' + (site ? '<a href="' + esc(site) + '" target="_blank" rel="noopener">' + esc(p.name) + " ↗</a>" : esc(p.name)) + "</h3>" +
         "<p>Paid partner</p>" +
         "<p>" + plural(p.walls, "wall") + ": shack " + p.shacks.map(x => "#" + x).join(", ") + "</p>" +
@@ -162,7 +161,6 @@
         if (extra.x) links.push('<a href="' + esc(extra.x) + '" target="_blank" rel="noopener">Watch on X ↗</a>');
         if (extra.nostr) links.push('<a href="' + esc(extra.nostr) + '" target="_blank" rel="noopener">Watch on nostr ↗</a>');
       } else if (extra && extra.soon) h += "<p>Video coming soon</p>";
-      posts.forEach((u, i) => links.push('<a href="' + esc(u) + '" target="_blank" rel="noopener">' + (posts.length > 1 ? "Wall " + (i + 1) + " photo on X" : "Wall photo on X") + " ↗</a>"));
       if (links.length) h += '<div class="links">' + links.join("") + "</div>";
       return h + "</div>";
     }).join("") || '<p class="empty">Partners show here once their payment is recorded.</p>';
