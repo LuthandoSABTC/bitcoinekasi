@@ -360,6 +360,12 @@ function open(file) {
     db.exec("alter table payouts add column clean_override_note text");
     db.exec("alter table payouts add column clean_override_by text");
   }
+  // 2026-11-30: a monthly data bonus on top of the learning sats, so owners can buy their own SateNet data
+  // (they pay bitcoinekasi@blink.sv over Lightning from their wallet). Kept on each payout as it was when drafted.
+  if (!db.prepare("select 1 from pragma_table_info('pay_settings') where name = 'data_bonus_sats'").get())
+    db.exec("alter table pay_settings add column data_bonus_sats integer not null default 10000 check (data_bonus_sats between 0 and 100000)");
+  if (!db.prepare("select 1 from pragma_table_info('payouts') where name = 'data_bonus_sats'").get())
+    db.exec("alter table payouts add column data_bonus_sats integer not null default 0");
   // 2026-11-24: the "Roof and walls" check was removed from inspections.
   if (db.prepare("select 1 from pragma_table_info('inspections') where name = 'structure'").get())
     db.exec("alter table inspections drop column structure");

@@ -70,7 +70,7 @@
     const tm = o.this_month, cur = o.batches.find(b => b.period === tm.period), c = o.counts;
     const tabs = [["batches", "Monthly batches"], ["pending", `Waiting${c.pending ? ` (${c.pending})` : ""}`], ["paid", "Paid"], ["failed", `Failed${c.failed ? ` (${c.failed})` : ""}`], ["all", "All"]];
     $("#main").innerHTML = `
-      <div class="head"><div><h1>Payments</h1><p class="sub">Owners earn ${fmtSats(o.settings.sats_per_week)} sats per finished week, up to ${fmtSats(o.settings.sats_per_week * o.settings.max_weeks)} a month. Paid on the last Friday (unless moved), after an admin approves.</p></div>
+      <div class="head"><div><h1>Payments</h1><p class="sub">Owners earn ${fmtSats(o.settings.sats_per_week)} sats per finished week, up to ${fmtSats(o.settings.sats_per_week * o.settings.max_weeks)} a month${o.settings.data_bonus_sats ? `, plus a ${fmtSats(o.settings.data_bonus_sats)} sats data bonus for SateNet internet` : ""}. Paid on the last Friday (unless moved), after an admin approves.</p></div>
         <div class="actions"><a class="btn ghost" href="#/paysettings">Settings</a><a class="btn" href="#/payout/new">Single payment</a></div></div>
       <div class="stats">
         ${walletCard(o.wallet)}
@@ -171,7 +171,7 @@
     const weekSel = l => `<select data-weeks="${esc(l.id)}" aria-label="Weeks for ${esc(l.owner_name || "owner")}" style="width:auto;padding:6px 8px">${Array.from({length: s.max_weeks + 1}, (_, i) => `<option value="${i}" ${l.weeks_earned === i ? "selected" : ""}>${i}</option>`).join("")}</select>`;
     shell("payments", `
       <a class="back" href="#/payments">${I.back}Payments</a>
-      <div class="head"><div><h1>${esc(b.title)}</h1><p class="sub">Pay day ${fmtDate(b.pay_date)} · ${fmtSats(s.sats_per_week)} sats per week, up to ${s.max_weeks} weeks</p></div>
+      <div class="head"><div><h1>${esc(b.title)}</h1><p class="sub">Pay day ${fmtDate(b.pay_date)} · ${fmtSats(s.sats_per_week)} sats per week, up to ${s.max_weeks} weeks${s.data_bonus_sats ? `, plus ${fmtSats(s.data_bonus_sats)} sats data bonus` : ""}</p></div>
         <div class="actions"><a class="btn ghost" href="/api/reports/payouts.csv?batch=${esc(b.id)}" download>Download CSV</a></div></div>
       <div class="stats">
         <div class="stat hero"><span class="lbl">Ready to approve</span><span class="val">${fmtSats(total)}</span><span style="font-size:13px">sats to ${ready.length} owner${ready.length === 1 ? "" : "s"}</span></div>
@@ -181,7 +181,7 @@
       ${busy ? `<div class="note" style="margin-bottom:16px;color:var(--fg)">Sending… this page updates by itself.</div>` : ""}
       <div class="card"><h2>Owners</h2>
         <p style="margin:0"><b>Owners are paid only when both are done:</b> lessons finished in the app, and every shack they own passed a cleaning check ${s.require_clean ? `between ${fmtDate(lines.find(l => l.clean)?.clean.from)} and pay day` : "(switched off in payment settings)"}. Open a shack number to see the inspection and photos.</p>
-        <p class="muted" style="margin:0">Weeks come from the owner learning app (lesson read and quiz passed). Press <b>Update weeks from app</b> to bring in weeks finished since this batch was drafted. You can still change a line by hand; then the app leaves it alone. Owners with 0 weeks are not paid.</p>
+        <p class="muted" style="margin:0">Weeks come from the owner learning app (lesson read and quiz passed). Press <b>Update weeks from app</b> to bring in weeks finished since this batch was drafted. You can still change a line by hand; then the app leaves it alone. Owners with 0 weeks are not paid.${s.data_bonus_sats ? ` Everyone with at least 1 week also gets the ${fmtSats(s.data_bonus_sats)} sats data bonus, to buy SateNet internet themselves (paid to bitcoinekasi@blink.sv from their wallet).` : ""}</p>
         ${waitingWeekly.length ? `<div class="actions"><button class="btn ghost small" id="fromapp">Update weeks from app</button><a class="btn ghost small" href="#/learning">See learning progress</a></div>` : ""}
         <div class="scroll"><table class="t" style="min-width:1040px"><thead><tr><th>Owner</th><th>Lightning address</th><th class="r">Weeks</th><th>Cleaning check</th><th class="r">Sats</th><th>Status</th><th></th></tr></thead><tbody>
         ${lines.map(l => {
@@ -193,7 +193,7 @@
             <td class="r">${l.status === "pending" && l.reason === "weekly_learning" ? weekSel(l) : esc(l.weeks_earned ?? "")}
               ${l.reason === "weekly_learning" ? `<div class="muted" style="font-size:12px;white-space:nowrap">${l.weeks_by_admin ? `set by hand · app: ${l.app_weeks}${l.status === "pending" ? ` <a href="#" data-useapp="${esc(l.id)}">use app</a>` : ""}` : "from app"}</div>` : ""}</td>
             <td>${cleanCell(l)}</td>
-            <td class="r num">${fmtSats(l.amount_sats)}</td>
+            <td class="r num">${fmtSats(l.amount_sats)}${l.data_bonus_sats ? `<div class="muted" style="font-size:12px;white-space:nowrap">incl. ${fmtSats(l.data_bonus_sats)} data</div>` : ""}</td>
             <td>${pill(l.status)}${l.status === "failed" ? `<div style="font-size:12px;color:var(--bad);max-width:240px">${esc(l.failure_reason || "")}</div>` : ""}${l.blink_tx_id ? `<div class="mono" style="font-size:11px">${esc(l.blink_tx_id)}</div>` : ""}</td>
             <td class="r">${l.status === "failed" ? `<button class="btn ghost small" data-retry="${esc(l.id)}">Retry</button>` : ""}${["pending", "failed"].includes(l.status) ? ` <button class="btn danger small" data-cancel="${esc(l.id)}">Cancel</button>` : ""}</td></tr>`;
         }).join("") || '<tr><td colspan="7" class="muted">No owners in this batch.</td></tr>'}
@@ -268,6 +268,7 @@
         ${num("sats_per_week", "Sats per finished week", "Lesson and quiz done in the app.", 1)}
         ${num("max_weeks", "Most weeks paid per month", "", 1)}
         ${num("draft_days_before", "Make the list this many days before pay day", "Pay day is the last Friday of the month.")}
+        ${num("data_bonus_sats", "Monthly data bonus (sats)", "Added once a month to every owner who earned at least 1 week, so they can buy SateNet data (paid to bitcoinekasi@blink.sv). 0 turns it off. New amount applies to lists not yet approved.")}
       </div><h2>Cleaning rule</h2><div class="fields">
         <label class="fld">Pay learning sats only after a passed cleaning check<select name="require_clean"><option value="1" ${s.require_clean ? "selected" : ""}>Yes (lessons and cleaning)</option><option value="0" ${s.require_clean ? "" : "selected"}>No (lessons only)</option></select></label>
         ${num("clean_window_days", "The cleaning check must be from the last … days before pay day", "Inspectors are reminded to check each shack 5 days sooner than this.", 7)}

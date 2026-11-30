@@ -40,6 +40,13 @@ function init(ctx) {
     return db.prepare("select count(*) n from lesson_completions where owner_id = ? and pay_period = ? and passed = 1").get(ownerId, period).n;
   }
 
+  /* The learning payout for a month: sats per finished week, plus the monthly data bonus when at least one week
+     was earned (the bonus is for SateNet data the owner buys themselves). */
+  function learnAmount(weeks, s = settings()) {
+    const data_bonus_sats = weeks > 0 ? s.data_bonus_sats : 0;
+    return { weeks_earned: weeks, data_bonus_sats, amount_sats: weeks * s.sats_per_week + data_bonus_sats };
+  }
+
   // Bring the weeks on an owner's waiting learning payout up to date with the app (unless an admin set them by hand).
   function syncWeeks(ownerId, period) {
     const s = settings();
@@ -47,8 +54,10 @@ function init(ctx) {
                             and status = 'pending' and weeks_by_admin = 0`).get(ownerId, period);
     if (!row) return false;
     const weeks = Math.min(weeksEarned(ownerId, period), s.max_weeks);
-    if (weeks === row.weeks_earned && row.amount_sats === weeks * s.sats_per_week) return false;
-    db.prepare("update payouts set weeks_earned = ?, amount_sats = ?, updated_at = ? where id = ?").run(weeks, weeks * s.sats_per_week, now(), row.id);
+    const a = learnAmount(weeks, s);
+    if (weeks === row.weeks_earned && row.amount_sats === a.amount_sats && row.data_bonus_sats === a.data_bonus_sats) return false;
+    db.prepare("update payouts set weeks_earned = ?, data_bonus_sats = ?, amount_sats = ?, updated_at = ? where id = ?")
+      .run(weeks, a.data_bonus_sats, a.amount_sats, now(), row.id);
     audit(null, "payouts", row.id, "WEEKS_FROM_APP", { weeks_earned: row.weeks_earned }, { weeks_earned: weeks });
     return true;
   }
@@ -123,10 +132,10 @@ function init(ctx) {
           if (syncWeeks(o.id, period)) updated++;
           continue;
         }
-        const weeks = Math.min(weeksEarned(o.id, period), s.max_weeks);
-        db.prepare(`insert into payouts(id, batch_id, owner_id, period, reason, weeks_earned, amount_sats, created_by)
-                    values (?,?,?,?, 'weekly_learning', ?, ?, ?)`)
-          .run(crypto.randomUUID(), b.id, o.id, period, weeks, weeks * s.sats_per_week, user?.id || null);
+        const a = learnAmount(Math.min(weeksEarned(o.id, period), s.max_weeks), s);
+        db.prepare(`insert into payouts(id, batch_id, owner_id, period, reason, weeks_earned, data_bonus_sats, amount_sats, created_by)
+                    values (?,?,?,?, 'weekly_learning', ?, ?, ?, ?)`)
+          .run(crypto.randomUUID(), b.id, o.id, period, a.weeks_earned, a.data_bonus_sats, a.amount_sats, user?.id || null);
         added++;
       }
       if (added) audit(user, "payouts", b.id, "DRAFT", null, { period, added });
@@ -166,7 +175,7 @@ function init(ctx) {
         : !(r.amount_sats > 0) ? "amount is 0"
         : !r.owner_address ? "owner has no Lightning address"
         : r.address_ok === 0 && r.checked_address === r.owner_address ? `address check failed: ${r.address_message}`
-        : r.reason === "weekly_learning" && r.amount_sats > s.sats_per_week * s.max_weeks ? "more than the monthly maximum"
+        : r.reason === "weekly_learning" && r.amount_sats > s.sats_per_week * s.max_weeks + s.data_bonus_sats ? "more than the monthly maximum"
         : r.reason !== "weekly_learning" && r.amount_sats > s.single_limit_sats ? `more than the single payment limit (${s.single_limit_sats} sats)`
         : r.reason === "weekly_learning" && !withClean(r).clean.passes ? `cleaning check not passed: ${withClean(r).clean.why}`
         : null;
@@ -321,10 +330,10 @@ function init(ctx) {
 
   function payoutsCsv(q) {
     const rows = payoutRows(q);
-    return csv(["Date paid", "Month", "Owner", "Shack", "Lightning address", "Reason", "Weeks", "Amount (sats)", "Fee (sats)", "Status",
+    return csv(["Date paid", "Month", "Owner", "Shack", "Lightning address", "Reason", "Weeks", "Data bonus (sats)", "Amount (sats)", "Fee (sats)", "Status",
                 "Blink reference", "Payment hash", "Approved by", "Approved at", "Note", "Failure reason"],
       rows.map(r => [r.paid_at ? r.paid_at.slice(0, 16).replace("T", " ") : "", r.period || "", r.owner_name || "", r.shacks || "",
-        r.lightning_address || r.owner_address || "", REASON[r.reason], r.weeks_earned ?? "", r.amount_sats, r.fee_sats ?? "", r.status,
+        r.lightning_address || r.owner_address || "", REASON[r.reason], r.weeks_earned ?? "", r.reason === "weekly_learning" ? r.data_bonus_sats || 0 : "", r.amount_sats, r.fee_sats ?? "", r.status,
         r.blink_tx_id || "", r.payment_hash || "", r.approved_by_name || "", r.approved_at ? r.approved_at.slice(0, 16).replace("T", " ") : "",
         r.note || "", r.failure_reason || ""]));
   }
@@ -361,10 +370,11 @@ function init(ctx) {
       const b = await readJson(req);
       confirmPassword(user, b.password);
       const before = settings(), upd = {};
-      for (const k of ["sats_per_week", "max_weeks", "draft_days_before", "batch_limit_sats", "single_limit_sats", "max_fee_sats", "require_clean", "clean_window_days"]) {
+      for (const k of ["sats_per_week", "max_weeks", "draft_days_before", "batch_limit_sats", "single_limit_sats", "max_fee_sats", "require_clean", "clean_window_days", "data_bonus_sats"]) {
         if (b[k] === undefined) continue;
         const v = Number(b[k]);
         if (!Number.isInteger(v) || v < 0) throw new Bad(`${k} must be a whole number`);
+        if (k === "data_bonus_sats" && v > 100000) throw new Bad("The data bonus can be at most 100,000 sats.");
         upd[k] = v;
       }
       if (Object.keys(upd).length)
@@ -452,9 +462,8 @@ function init(ctx) {
         if ((b.weeks_earned !== undefined || b.weeks_from_app) && before.reason === "weekly_learning") {
           const w = b.weeks_from_app ? 0 : Number(b.weeks_earned);
           if (!Number.isInteger(w) || w < 0 || w > s.max_weeks) throw new Bad(`Weeks must be 0 to ${s.max_weeks}.`);
-          upd.weeks_earned = w; upd.amount_sats = w * s.sats_per_week;
-          if (b.weeks_from_app) { upd.weeks_earned = Math.min(weeksEarned(before.owner_id, before.period), s.max_weeks); upd.amount_sats = upd.weeks_earned * s.sats_per_week; upd.weeks_by_admin = 0; }
-          else upd.weeks_by_admin = 1;
+          Object.assign(upd, learnAmount(b.weeks_from_app ? Math.min(weeksEarned(before.owner_id, before.period), s.max_weeks) : w, s));
+          upd.weeks_by_admin = b.weeks_from_app ? 0 : 1;
         }
         if (b.amount_sats !== undefined && before.reason !== "weekly_learning") {
           const a = Number(b.amount_sats);
