@@ -509,6 +509,10 @@ function open(file) {
   fixOnce("2026-12-02-casa-website", () => {
     db.prepare("update sponsors set website = 'https://casa.io/' where lower(trim(name)) = 'casa' and (website is null or trim(website) = '')").run();
   });
+  // 2026-12-02 (Luthando): Casper and Mural are graffiti Bitcoin Ekasi paid an artist to paint, so they are Bitcoin Ekasi walls, not thank-you walls.
+  fixOnce("2026-12-02-casper-mural-ekasi", () => {
+    db.prepare("update sponsors set kind = 'bitcoin_ekasi' where lower(trim(name)) in ('casper', 'caspei', 'mural')").run();
+  });
   // 2026-11-30: one private link per paid sponsor (Hermann's idea), e.g. /painted-shacks-paid-partner-aqua, with its own password.
   // Replaces the email sign-ins above (partner_logins is no longer used). Old partner sessions are dropped, so partners sign in again.
   if (!db.prepare("select 1 from sqlite_master where type = 'table' and name = 'partner_links'").get()) {

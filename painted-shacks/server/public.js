@@ -144,7 +144,7 @@ function init({ db, pay, learn, send, Bad }) {
     const WALL_KINDS = [
       { key: "paid", group: "support", label: "Paid partner", desc: "The partner pays in sats for its logo on the wall." },
       { key: "in_kind", group: "support", label: "In-kind partner", desc: "The partner gives services or products instead of sats." },
-      { key: "ekasi", group: "support", label: "Bitcoin Ekasi wall", desc: "Bitcoin Ekasi's own logo." },
+      { key: "ekasi", group: "support", label: "Bitcoin Ekasi wall", desc: "Bitcoin Ekasi's own logo, and graffiti we paid an artist to paint." },
       { key: "renewal", group: "not", label: "Up for renewal", desc: "A partner in an earlier year, not renewed yet." },
       { key: "thanks", group: "not", label: "Thank-you and other logos", desc: "Thank-you walls and other Bitcoin projects shown on family homes. They pay nothing." },
       { key: "open", group: "not", label: "Open for a new partner", desc: "Will be repainted for the next partner." },
