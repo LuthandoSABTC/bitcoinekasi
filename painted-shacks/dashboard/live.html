@@ -49,9 +49,9 @@ nav.main a.on::before{content:"> "}
 /* hero */
 .hero{border-bottom:1px dashed var(--line)}
 /* Header photo behind the title (small file on phones); dark shade keeps text readable */
-.hero .cover{position:relative;overflow:hidden;padding:20px;border:2px solid var(--ink);background:#1a1a1a url(cover-800.jpg) 60% 60%/cover no-repeat;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;min-height:280px}
-@media (min-width:900px){.hero .cover{background-image:url(cover-1280.jpg)}}
-.hero .cover::before{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.75) 0%,rgba(0,0,0,.3) 45%,rgba(0,0,0,.1) 100%),linear-gradient(to right,rgba(0,0,0,.35),rgba(0,0,0,0) 60%)}
+.hero .cover{position:relative;overflow:hidden;padding:20px 20px calc(38.75% * .72);border:2px solid var(--ink);background:#1c1f22;color:#fff}
+.hero .cover::before{content:"";position:absolute;left:0;right:0;bottom:0;aspect-ratio:1280/496;background:url(cover-800.jpg) center bottom/cover no-repeat;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 38%);mask-image:linear-gradient(to bottom,transparent 0,#000 38%)}
+@media (min-width:1300px){.hero .cover::before{background-image:url(cover-1280.jpg)}}
 .hero .cover>*{position:relative}
 .hero .cover .cap{color:#e6e6e6}
 .hero .cover h1{color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.6)}
