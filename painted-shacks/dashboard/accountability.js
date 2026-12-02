@@ -66,9 +66,9 @@
     $("s-paid-k").innerHTML = "Paid to families in " + y + (paidReal ? "" : " " + SAMPLE);
     $("s-paid").innerHTML = esc(paidReal ? short(M.paid_to_families_sats) : short(D.paidToFamilies)) + " <small>sats</small>";
 
-    // Walls: real groups from the app, plus "Payment pending" and "Under review" (typed in the admin app; the draft's numbers until then)
-    const extra = [[R.pending_walls, R.pending_note, D.walls[0]], [R.review_walls, R.review_note, D.walls[1]]]
-      .map(([count, note, dw]) => (count == null ? { ...dw, draft: true } : { ...dw, count, desc: note || dw.desc })).filter(w => w.count);
+    // Walls: real groups from the app, plus "Payment pending" (the draft's number until typed in admin) and "Under review" (only when typed in admin).
+    const extra = [[R.pending_walls, R.pending_note, D.walls[0], true], [R.review_walls, R.review_note, D.walls[1], false]]
+      .map(([count, note, dw, useDraft]) => (count == null ? (useDraft ? { ...dw, draft: true } : null) : { ...dw, count, desc: note || dw.desc })).filter(w => w && w.count);
     const rows = [...a.walls.filter(w => w.count), ...extra];
     const max = Math.max(1, ...rows.map(w => w.count));
     const group = (g, title) => '<div class="grp">' + title + "</div>" + rows.filter(w => w.group === g).map(w =>

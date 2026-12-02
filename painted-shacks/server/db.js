@@ -489,6 +489,14 @@ function open(file) {
       login_id    text not null references partner_logins(id) on delete cascade,
       expires_at  integer not null)`);
   }
+  // One-time data fixes asked for by the team. Each runs once (remembered in data_fixes), so a later change in admin is never undone.
+  db.exec("create table if not exists data_fixes (key text primary key, done_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ','now')))");
+  const fixOnce = (key, fn) => { if (!db.prepare("select 1 from data_fixes where key = ?").get(key)) { fn(); db.prepare("insert into data_fixes(key) values (?)").run(key); } };
+  // 2026-12-02 (Luthando): the Africa Bitcoin Conference logo was painted over. Its wall is now free for a new partner.
+  fixOnce("2026-12-02-abc-wall-free", () => {
+    db.prepare(`update shacks set sponsor_id = null, status = 'free_wall', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+                where sponsor_id in (select id from sponsors where lower(trim(name)) in ('africa bitcoin conference', 'abc'))`).run();
+  });
   // 2026-11-30: one private link per paid sponsor (Hermann's idea), e.g. /painted-shacks-paid-partner-aqua, with its own password.
   // Replaces the email sign-ins above (partner_logins is no longer used). Old partner sessions are dropped, so partners sign in again.
   if (!db.prepare("select 1 from sqlite_master where type = 'table' and name = 'partner_links'").get()) {
