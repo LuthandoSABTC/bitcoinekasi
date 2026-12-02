@@ -505,6 +505,10 @@ function open(file) {
   fixOnce("2026-12-02-voltage-not-partner", () => {
     db.prepare("update sponsors set payment_status = 'never_paid', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') where lower(trim(name)) = 'voltage' and payment_status = 'ongoing_in_kind'").run();
   });
+  // 2026-12-02 (Luthando): Casa's website, when admin has none yet.
+  fixOnce("2026-12-02-casa-website", () => {
+    db.prepare("update sponsors set website = 'https://casa.io/' where lower(trim(name)) = 'casa' and (website is null or trim(website) = '')").run();
+  });
   // 2026-11-30: one private link per paid sponsor (Hermann's idea), e.g. /painted-shacks-paid-partner-aqua, with its own password.
   // Replaces the email sign-ins above (partner_logins is no longer used). Old partner sessions are dropped, so partners sign in again.
   if (!db.prepare("select 1 from sqlite_master where type = 'table' and name = 'partner_links'").get()) {
