@@ -91,7 +91,7 @@
       " sats a month, paid over Lightning on the last Friday of the month.";
     const signed = R.agreements_signed != null;
     $("toc-agree").innerHTML = signed ? "›" : SAMPLE; $("a-tag").hidden = signed;
-    if (signed) { $("a-n").textContent = n(R.agreements_signed); $("a-t").textContent = (R.agreements_signed === 1 ? "home has" : "homes have") + " signed this year's agreement"; }
+    if (signed) { $("a-n").textContent = n(R.agreements_signed); $("a-t").textContent = (R.agreements_signed === 1 ? "household has" : "households have") + " signed this year's agreement"; }
     // The blank agreement is on its own page (agreement/). An admin can point to another public copy instead.
     if (R.agreement_url) $("a-note").innerHTML = 'Signed copies are kept by Bitcoin Ekasi and never published. <a href="' + esc(R.agreement_url) + '" target="_blank" rel="noopener">Read the blank agreement ↗</a>, in English and isiXhosa.';
 
@@ -103,8 +103,7 @@
     const cur = L.months[L.months.length - 1] || { households: 0 };
     $("l-k1").textContent = "Lessons finished in " + y; $("l-lessons").textContent = n(L.lessons); $("l-s1").textContent = "Each one is a lesson read and a quiz passed in the app";
     $("l-k2").textContent = "Households learning this month"; $("l-house").textContent = n(cur.households);
-    $("l-house-s").textContent = "of " + plural(a.households, "household") + " in the programme" +
-      (a.owned_shacks > a.households ? " (" + a.owned_shacks + " homes: some families have two)" : "");
+    $("l-house-s").textContent = "of " + plural(a.households, "household") + " in the programme";
     $("l-chart-t").textContent = "Households that finished a lesson in the app, each month";
     const months = L.months.filter(m => !pr.start_date || m.period >= pr.start_date.slice(0, 7));
     if (months.length) cols(months.map(m => [MON[+m.period.slice(5) - 1], m.households]), Math.max(1, a.households));
