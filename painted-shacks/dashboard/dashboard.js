@@ -293,6 +293,15 @@
   }
 
   /* ------------------------------------------------------------------ tips + sponsors */
+  function sendSats(d) {
+    const T = d.tips || [];
+    $("sendlist").innerHTML = T.length ? T.map(t => '<div><b>Shack ' + pad3(t.shack_no) + (t.section ? " <small>" + esc(t.section) + "</small>" : "") + "</b><code>" + esc(t.address) +
+      '</code><button type="button" data-copy="' + esc(t.address) + '">Copy</button></div>').join("") : '<p class="empty">Shows here once families start the lessons in the app.</p>';
+    $("sendlist").querySelectorAll("button[data-copy]").forEach(b => b.onclick = () => {
+      try { navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1500); } catch (e) {}
+    });
+  }
+
   function tips(d) {
     // Grouped as Luthando set them (2 Dec 2026): paid partners, thank-you walls (a fixed list), Bitcoin Ekasi, and every other logo.
     // Only paid partners are called sponsors. Casa is paid; its admin record may still say in-kind.
@@ -313,7 +322,7 @@
 
   /* ------------------------------------------------------------------ load + refresh */
   function render(d) {
-    const parts = [hero, sections, feed, days, highlights, months, funding, tips];
+    const parts = [hero, sections, feed, days, highlights, months, funding, sendSats, tips];
     for (const fn of parts) { try { fn(d); } catch (err) { console.error(fn.name, err); } }
     $("app").setAttribute("aria-busy", "false");
     $("updated").textContent = "Numbers updated " + saParts(d.generated_at).hm + " (South Africa time).";

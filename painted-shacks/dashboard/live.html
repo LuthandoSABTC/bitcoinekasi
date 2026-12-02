@@ -164,13 +164,13 @@ html.embed .top,html.embed .sub{display:none}
     <div style="display:flex;align-items:stretch">
       <button class="theme" id="theme" aria-label="Switch light or dark">☼</button>
       <nav class="main" aria-label="Main">
-        <a class="on" href="#stats">Stats</a><a href="#shacks">Shacks</a><a href="#lessons">Lessons</a><a href="#tips">Logos</a><a href="./">Report</a>
+        <a class="on" href="#stats">Stats</a><a href="#shacks">Shacks</a><a href="#lessons">Lessons</a><a href="#sendsats">Send sats</a><a href="#tips">Logos</a><a href="./">Report</a>
       </nav>
     </div>
   </div>
 </header>
 <div class="sub"><div class="in">
-  <a href="#shacks">[Active sections]</a><span>|</span><a href="#feed">Latest</a><span>|</span><a href="#highlights">Highlights</a><span>|</span><a href="#lessons">Every month</a><span>|</span><a href="#funding">Funding</a><span>|</span><a href="#tips">Logos</a><span>|</span><span class="status" id="status">Loading live data…</span>
+  <a href="#shacks">[Active sections]</a><span>|</span><a href="#feed">Latest</a><span>|</span><a href="#highlights">Highlights</a><span>|</span><a href="#lessons">Every month</a><span>|</span><a href="#funding">Funding</a><span>|</span><a href="#sendsats">Send sats</a><span>|</span><a href="#tips">Logos</a><span>|</span><span class="status" id="status">Loading live data…</span>
 </div></div>
 
 <main id="app" aria-busy="true">
@@ -300,6 +300,14 @@ html.embed .top,html.embed .sub{display:none}
     </div>
     <p class="note" id="f-empty" hidden>Sponsor payments will show here once they are recorded.</p>
     <div class="renew" id="renew"></div>
+  </div>
+</section>
+
+<section class="blk" id="sendsats">
+  <div class="in">
+    <h2>Send sats to a family</h2>
+    <p class="desc">Families who have started the lessons in the app. Send sats straight to their Lightning wallet. Shack numbers only, no names.</p>
+    <div class="tips" id="sendlist"></div>
   </div>
 </section>
 

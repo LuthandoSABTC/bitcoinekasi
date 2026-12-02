@@ -251,8 +251,16 @@ function init({ db, pay, learn, send, Bad }) {
       },
     };
 
+    // Send sats to a family (Luthando, 2 Dec 2026): the Lightning address of each active owner who has finished at least one lesson
+    // in the app, unless an admin turned it off. Shack number and section only: never names or phones.
+    const startedOwners = new Set(comps.map(c => c.owner_id));
+    const tipRows = db.prepare("select id, lightning_address from owners where active = 1 and show_address_publicly = 1 and lightning_address is not null").all();
+    const tips = tipRows.filter(o => startedOwners.has(o.id) && ownerShack.has(o.id) && /^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(o.lightning_address))
+      .map(o => { const s = ownerShack.get(o.id); return { shack_no: s.shack_no, section: (s.area || "").trim() || null, address: o.lightning_address.toLowerCase() }; })
+      .sort((a, b) => a.shack_no - b.shack_no);
+
     return {
-      generated_at: nowIso, today, refresh_seconds: Math.round(CACHE_MS / 1000), place: map.place_name,
+      generated_at: nowIso, tips, today, refresh_seconds: Math.round(CACHE_MS / 1000), place: map.place_name,
       month: { period: month, title: monthName(month) },
       round: { period, title: monthName(period), pay_date: payDate, lessons: round.length, owners: perOwner.size, sats: roundSats },
       programme: { start_date: ls.start_date || null, started, total_weeks: ls.total_weeks, published_lessons: published,

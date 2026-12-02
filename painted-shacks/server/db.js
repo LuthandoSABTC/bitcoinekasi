@@ -557,6 +557,9 @@ function open(file) {
     db.prepare("update report_entries set what = 'Partnership commission (30% of Fedi''s sponsorship)' where what like 'Partnership commission (30% of Fedi%'").run();
     db.prepare("update sponsor_payments set usd_when_received = 180 where usd_when_received is null and sponsor_id in (select id from sponsors where lower(trim(name)) = 'sparrow') and received_on >= '2026-12-01'").run();
   });
+  // 2026-12-02 (Luthando, Hermann's idea): an owner's Lightning address shows publicly once they have finished a lesson in the app,
+  // so anyone can send them sats. show_address_publicly is now an opt-out (on unless an admin turns it off). Phones stay private.
+  fixOnce("2026-12-02-ln-public-after-lesson", () => { db.prepare("update owners set show_address_publicly = 1").run(); });
   // 2026-12-02 (Luthando): Casper and Mural are graffiti Bitcoin Ekasi paid an artist to paint, so they are Bitcoin Ekasi walls, not thank-you walls.
   fixOnce("2026-12-02-casper-mural-ekasi", () => {
     db.prepare("update sponsors set kind = 'bitcoin_ekasi' where lower(trim(name)) in ('casper', 'caspei', 'mural')").run();
