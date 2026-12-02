@@ -310,7 +310,7 @@
     const EKASI = /^(casper|caspei|mural)$/i; // graffiti Bitcoin Ekasi paid an artist to paint
     const kind = s => (PAID.test(s.name) || s.kind === "paid" ? "paid" : s.kind === "ekasi" || EKASI.test(s.name.trim()) ? "ekasi" : THANKS.test(s.name.trim()) ? "thanks" : "other");
     const GROUPS = [["paid", "Paid partners", "They pay in sats for their logo. This money pays the families."],
-      ["thanks", "Thank-you walls", "Painted by the team to thank a project. Not sponsors, and they pay nothing."],
+      ["thanks", "Thank-you walls", "Painted by the team to thank a project, and Bitcoin projects and communities we are proud to show."],
       ["ekasi", "Bitcoin Ekasi", "Our own logo, and graffiti we paid an artist to paint."],
       ["other", "Other logos on the walls", "Bitcoin projects and communities shown on family homes."]];
     const chip = s => { const u = safeUrl(s.website) || (/^casa$/i.test(s.name.trim()) ? "https://casa.io/" : null), label = esc(s.name) + (s.walls > 1 ? " <small>×" + s.walls + "</small>" : "");
