@@ -113,7 +113,8 @@ function init({ db, pay, learn, send, Bad }) {
       if (shackById.has(i.shack_id)) feed.push({ at: i.created_at, kind: "inspection", result: i.result, shack: shackRef(shackById.get(i.shack_id)) });
     for (const b of db.prepare("select id, period, title, created_at from payout_batches where period is not null order by created_at desc limit 4").all()) {
       const t = db.prepare("select coalesce(sum(amount_sats),0) sats, count(*) n from payouts where batch_id = ? and status <> 'cancelled'").get(b.id);
-      feed.push({ at: b.created_at, kind: "payout_drafted", title: monthName(b.period), sats: t.sats, owners: t.n });
+      // A draft with nothing to pay (e.g. a month before lessons started) is not news, and "0 sats for 39 owners" reads like a missed payout.
+      if (t.sats > 0) feed.push({ at: b.created_at, kind: "payout_drafted", title: monthName(b.period), sats: t.sats, owners: t.n });
       const p = db.prepare("select coalesce(sum(amount_sats),0) sats, count(*) n, max(paid_at) at from payouts where batch_id = ? and status = 'paid'").get(b.id);
       if (p.n) feed.push({ at: p.at, kind: "payout_sent", title: monthName(b.period), sats: p.sats, owners: p.n });
     }
@@ -220,9 +221,11 @@ function init({ db, pay, learn, send, Bad }) {
     // Passed = the inspector found the shack and yard clean (inspections.clean). Older inspections without that question are left out.
     const hasClean = !!db.prepare("select 1 from pragma_table_info('inspections') where name = 'clean'").get();
     const yearInsp = db.prepare(`select shack_id, ${hasClean ? "clean" : "null as clean"} from inspections where inspected_on like ?`).all(year + "-%")
-      .filter(i => shackById.has(i.shack_id) && i.clean);
+      .filter(i => shackById.has(i.shack_id));
+    // Every check counts in the total (so it matches the live view). Passed / not passed only where the cleaning question was answered.
     const inspections = { total: yearInsp.length, passed: yearInsp.filter(i => i.clean === "yes").length,
-      not_passed: yearInsp.filter(i => i.clean !== "yes").length, shacks: new Set(yearInsp.map(i => i.shack_id)).size,
+      not_passed: yearInsp.filter(i => i.clean && i.clean !== "yes").length, no_clean_answer: yearInsp.filter(i => !i.clean).length,
+      shacks: new Set(yearInsp.map(i => i.shack_id)).size,
       latest_good: good, latest_of: latest.length };
     const accountability = {
       year,
@@ -232,6 +235,8 @@ function init({ db, pay, learn, send, Bad }) {
                paid_to_families_sats: outMonths.reduce((a, m) => a + m.sats, 0) + past.reduce((a, p) => a + p.amount_sats, 0), fees_sats: outMonths.reduce((a, m) => a + m.fees, 0), ledger },
       learning: { months: learnMonths, lessons: yearLessons.length, households: new Set(yearLessons.map(c => c.owner_id)).size },
       households: activeOwners,
+      // Some owners have two shacks (e.g. #22/#23), so there are more homes than owners. Signed agreements are per home.
+      owned_shacks: shacks.filter(s => s.owner_id && s.owner_active).length,
       inspections,
       // Report settings and lines typed in the admin app. null = not typed yet, so the page keeps the draft's text.
       report: {

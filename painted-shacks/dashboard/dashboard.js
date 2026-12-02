@@ -263,7 +263,8 @@
     const first = rows.find(m => !m.upcoming);
     $("months-desc").innerHTML = first
       ? "<b>" + n(d.paid_total_sats) + " sats</b> paid to shack owners through the app since " + esc(LONG[+first.period.slice(5, 7) - 1] + " " + first.period.slice(0, 4)) + ", in sats per month."
-      : "Payments made through the app show here month by month. The first payday is <b>" + esc(long(d.round.pay_date)) + "</b>.";
+      : "Payments made through the app show here month by month. The first payday is <b>" + esc(long(d.round.pay_date)) + "</b>."
+    $("months-desc").innerHTML += ' Payouts made by hand before the app (May to November 2026) are on the <a href="/dashboard/">report page</a>.';
     $("months").innerHTML = rows.map(m => '<div class="mrow' + (m.upcoming ? " now" : "") + '"><div><b>' + esc(m.title.split(" ")[0]) + "</b><small" + (m.upcoming ? ' class="up"' : "") + ">" +
       (m.upcoming ? "pays " : "paid ") + esc(short(m.paid_on)) + '</small></div><div class="mbar"><i style="width:calc((100% - 90px) * ' + (m.sats / max).toFixed(3) + ')"></i><span>' +
       n(m.sats) + (m.upcoming ? " so far" : "") + "</span></div></div>").join("");
