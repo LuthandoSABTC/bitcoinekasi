@@ -560,6 +560,11 @@ function open(file) {
   // 2026-12-02 (Luthando, Hermann's idea): an owner's Lightning address shows publicly once they have finished a lesson in the app,
   // so anyone can send them sats. show_address_publicly is now an opt-out (on unless an admin turns it off). Phones stay private.
   fixOnce("2026-12-02-ln-public-after-lesson", () => { db.prepare("update owners set show_address_publicly = 1").run(); });
+  // 2026-12-02 (Luthando): the 24 Nov 2026 inspection of shack #1 (Aqua & JAN3) was only a test. Remove it and its photo records.
+  fixOnce("2026-12-02-remove-test-inspection-shack-1", () => {
+    const ids = db.prepare("select i.id from inspections i join shacks s on s.id = i.shack_id where s.shack_no = 1 and i.inspected_on = '2026-11-24'").all().map(r => r.id);
+    for (const id of ids) { db.prepare("delete from inspection_photos where inspection_id = ?").run(id); db.prepare("delete from inspections where id = ?").run(id); }
+  });
   // 2026-12-02 (Luthando): Casper and Mural are graffiti Bitcoin Ekasi paid an artist to paint, so they are Bitcoin Ekasi walls, not thank-you walls.
   fixOnce("2026-12-02-casper-mural-ekasi", () => {
     db.prepare("update sponsors set kind = 'bitcoin_ekasi' where lower(trim(name)) in ('casper', 'caspei', 'mural')").run();
