@@ -160,7 +160,7 @@
 
     // Send sats to a family: owners who started the app lessons (admin can turn one off).
     const T = d.tips || [];
-    $("s-rows").innerHTML = T.length ? T.map(t => "<tr><td>#" + String(t.shack_no).padStart(3, "0") + "</td><td>" + esc(t.section || "–") + '</td><td style="overflow-wrap:anywhere"><code>' + esc(t.address) +
+    $("s-rows").innerHTML = T.length ? T.map(t => "<tr><td>" + esc(t.shack_name || "Shack #" + String(t.shack_no).padStart(3, "0")) + "</td><td>" + esc(t.section || "–") + '</td><td style="overflow-wrap:anywhere"><code>' + esc(t.address) +
       '</code></td><td class="r"><button type="button" style="font:600 12px var(--sans);padding:4px 10px;border:1px solid var(--brand);color:var(--brand);background:var(--panel);border-radius:6px;cursor:pointer" data-copy="' + esc(t.address) + '">Copy</button></td></tr>').join("")
       : '<tr><td colspan="4" class="empty">Shows here once families start the lessons in the app.</td></tr>';
     $("s-rows").querySelectorAll("button[data-copy]").forEach(b => b.onclick = () => {

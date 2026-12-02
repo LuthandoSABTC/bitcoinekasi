@@ -295,7 +295,7 @@
   /* ------------------------------------------------------------------ tips + sponsors */
   function sendSats(d) {
     const T = d.tips || [];
-    $("sendlist").innerHTML = T.length ? T.map(t => '<div><b>Shack ' + pad3(t.shack_no) + (t.section ? " <small>" + esc(t.section) + "</small>" : "") + "</b><code>" + esc(t.address) +
+    $("sendlist").innerHTML = T.length ? T.map(t => '<div><b>' + esc(t.shack_name || "Shack " + pad3(t.shack_no)) + (t.section ? " <small>" + esc(t.section) + "</small>" : "") + "</b><code>" + esc(t.address) +
       '</code><button type="button" data-copy="' + esc(t.address) + '">Copy</button></div>').join("") : '<p class="empty">Shows here once families start the lessons in the app.</p>';
     $("sendlist").querySelectorAll("button[data-copy]").forEach(b => b.onclick = () => {
       try { navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1500); } catch (e) {}
