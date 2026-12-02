@@ -577,8 +577,8 @@ pages.sponsor = id => {
     </form>
     ${isNew ? "" : `
     <div class="card"><div class="head" style="margin:0"><h2>Funding received</h2><a class="btn small" href="#/payment/new?sponsor=${s.id}">Add payment</a></div>
-      ${pays.length ? `<div class="scroll"><table class="t"><thead><tr><th>Date</th><th class="r">Sats</th><th class="r">Rand</th><th>Renews</th><th></th></tr></thead><tbody>
-        ${pays.map(p => `<tr><td>${fmtDate(p.received_on)}</td><td class="r num">${fmtSats(p.amount_sats)}</td><td class="r num">${fmtZar(p.amount_zar)}</td><td>${fmtDate(p.renews_on)}</td><td class="r"><a href="#/payment/${p.id}">Edit</a></td></tr>`).join("")}
+      ${pays.length ? `<div class="scroll"><table class="t"><thead><tr><th>Date</th><th class="r">Sats</th><th>Renews</th><th></th></tr></thead><tbody>
+        ${pays.map(p => `<tr><td>${fmtDate(p.received_on)}</td><td class="r num">${fmtSats(p.amount_sats)}</td><td>${fmtDate(p.renews_on)}</td><td class="r"><a href="#/payment/${p.id}">Edit</a></td></tr>`).join("")}
       </tbody></table></div>` : '<p class="muted" style="margin:0">No payments recorded.</p>'}</div>
     ${(() => { const v = cache.ps_partner_posts.find(x => x.sponsor_id === s.id);
       return `<div class="card"><div class="head" style="margin:0"><h2>Video and photo posts on the public report</h2><a class="btn small" href="#/video/${v ? v.id : "new?sponsor=" + s.id}">${v ? "Edit" : "Add"}</a></div>
@@ -626,7 +626,6 @@ pages.payment = (id, params) => {
       <label class="fld">Received on<input type="date" name="received_on" required value="${esc(p.received_on)}"></label>
       <label class="fld">Renews on<input type="date" name="renews_on" value="${esc(p.renews_on)}"></label>
       <label class="fld">Amount in sats<input type="number" name="amount_sats" min="0" step="1" required value="${esc(p.amount_sats)}"></label>
-      <label class="fld">Value in Rand<input type="number" name="amount_zar" min="0" step="0.01" value="${esc(p.amount_zar)}"></label>
       <label class="fld wide">For<input type="text" name="purpose" value="${esc(p.purpose)}"></label>
       <label class="check fld wide"><input type="checkbox" name="show_publicly" ${p.show_publicly ? "checked" : ""}> Show on the public dashboard</label>
       <label class="fld wide">Proof link (public)<input type="url" name="proof_url" value="${esc(p.proof_url)}" placeholder="https://"><span class="hint">A link anyone can open to check this payment, like the transaction or invoice. Shown on the public report.</span></label>
@@ -634,23 +633,21 @@ pages.payment = (id, params) => {
       <div class="actions"><button class="btn" type="submit">Save payment</button>${!isNew ? '<button class="btn danger" type="button" id="del" style="margin-left:auto">Delete</button>' : ""}</div>
     </form>`);
   bindForm("ps_sponsor_payments", p, f => ({sponsor_id: f.sponsor_id, received_on: f.received_on, renews_on: f.renews_on, amount_sats: Number(f.amount_sats),
-    amount_zar: f.amount_zar === "" ? null : Number(f.amount_zar), purpose: f.purpose, show_publicly: !!f.show_publicly, proof_url: f.proof_url, notes: f.notes}),
+    purpose: f.purpose, show_publicly: !!f.show_publicly, proof_url: f.proof_url, notes: f.notes}),
     () => "#/funding", "#/funding", "Delete this payment record?");
 };
 
 pages.funding = () => {
   const P = cache.ps_sponsor_payments.slice().sort((a, b) => b.received_on.localeCompare(a.received_on));
   const sats = P.reduce((a, p) => a + Number(p.amount_sats || 0), 0);
-  const zar = P.reduce((a, p) => a + Number(p.amount_zar || 0), 0);
   shell("funding", `
     <div class="head"><div><h1>Funding</h1><p class="sub">Sponsor money received for Painted Shacks.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="#/report">Costs and public report</a><a class="btn" href="#/payment/new">Record payment</a></div></div>
     <div class="stats">
       <div class="stat hero"><span class="lbl">Total sats</span><span class="val">${fmtSats(sats)}</span></div>
-      <div class="stat"><span class="lbl">Total in Rand</span><span class="val">${fmtZar(zar)}</span></div>
       <div class="stat"><span class="lbl">Weeks of payouts covered</span><span class="val">${Math.floor(sats / (7000 * Math.max(1, cache.ps_owners.filter(o => o.active).length)))}</span></div>
     </div>
-    <div class="card"><div class="scroll"><table class="t"><thead><tr><th>Date</th><th>From</th><th>For</th><th class="r">Sats</th><th class="r">Rand</th><th>Renews</th></tr></thead><tbody>
-      ${P.map(p => `<tr><td><a href="#/payment/${p.id}">${fmtDate(p.received_on)}</a></td><td>${esc(sponsorName(p.sponsor_id))}</td><td>${esc(p.purpose)}</td><td class="r num">${fmtSats(p.amount_sats)}</td><td class="r num">${fmtZar(p.amount_zar)}</td><td>${fmtDate(p.renews_on)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">No payments yet.</td></tr>'}
+    <div class="card"><div class="scroll"><table class="t"><thead><tr><th>Date</th><th>From</th><th>For</th><th class="r">Sats</th><th>Renews</th></tr></thead><tbody>
+      ${P.map(p => `<tr><td><a href="#/payment/${p.id}">${fmtDate(p.received_on)}</a></td><td>${esc(sponsorName(p.sponsor_id))}</td><td>${esc(p.purpose)}</td><td class="r num">${fmtSats(p.amount_sats)}</td><td>${fmtDate(p.renews_on)}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">No payments yet.</td></tr>'}
     </tbody></table></div>
     <p class="hint" style="margin:0">Weeks covered = total sats ÷ (7,000 sats × active owners). Owner payouts will be subtracted here once the payout screen is built.</p></div>`);
 };

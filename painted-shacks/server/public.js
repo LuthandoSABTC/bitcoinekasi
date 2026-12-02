@@ -143,7 +143,7 @@ function init({ db, pay, learn, send, Bad }) {
       .sort((a, b) => (a.name ? 0 : 1) - (b.name ? 0 : 1) || b.shacks - a.shacks || b.lessons - a.lessons);
 
     /* -------------------------------------------------------------- funding, tips, sponsors */
-    const funding = db.prepare(`select p.received_on, p.purpose, p.amount_sats, p.amount_zar, p.renews_on, sp.name as sponsor, sp.website, p.proof_url
+    const funding = db.prepare(`select p.received_on, p.purpose, p.amount_sats, p.renews_on, sp.name as sponsor, sp.website, p.proof_url
       from sponsor_payments p join sponsors sp on sp.id = p.sponsor_id where p.show_publicly = 1 order by p.received_on desc`).all()
       .map(({ proof_url, ...r }) => ({ ...r, website: webLink(r.website), proof: webLink(proof_url) }));
 
@@ -234,7 +234,7 @@ function init({ db, pay, learn, send, Bad }) {
       year,
       walls: WALL_KINDS.map(k => ({ ...k, count: wallCount.get(k.key) || 0 })),
       partners,
-      money: { received_sats: inYear.reduce((a, r) => a + r.amount_sats, 0), received_zar: inYear.reduce((a, r) => a + (r.amount_zar || 0), 0),
+      money: { received_sats: inYear.reduce((a, r) => a + r.amount_sats, 0),
                paid_to_families_sats: outMonths.reduce((a, m) => a + m.sats, 0) + past.reduce((a, p) => a + p.amount_sats, 0), fees_sats: outMonths.reduce((a, m) => a + m.fees, 0), ledger },
       learning: { months: learnMonths, lessons: yearLessons.length, households: new Set(yearLessons.map(c => c.owner_id)).size },
       households: activeOwners,
@@ -280,7 +280,7 @@ function init({ db, pay, learn, send, Bad }) {
       },
       months, paid_total_sats: paidTotal,
       funding: { rows: funding, total_sats: funding.reduce((a, r) => a + r.amount_sats, 0),
-                 total_zar: funding.reduce((a, r) => a + (r.amount_zar || 0), 0), sponsors: new Set(funding.map(r => r.sponsor)).size },
+                 sponsors: new Set(funding.map(r => r.sponsor)).size },
       sponsors: [...sponsorWalls.values()].sort((a, b) => b.walls - a.walls || a.name.localeCompare(b.name)),
       accountability,
     };

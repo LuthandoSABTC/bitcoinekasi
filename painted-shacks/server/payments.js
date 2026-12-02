@@ -346,8 +346,8 @@ function init(ctx) {
       .map(r => ({ d: r.d, kind: "Paid to owners", who: `${r.n} owner${r.n === 1 ? "" : "s"}`, what: r.period ? monthName(r.period) : "Single payments", in: 0, out: r.sats, fee: r.fees, zar: null }));
     let bal = 0;
     const all = [...ins, ...outs].sort((a, b) => a.d.localeCompare(b.d) || (b.in - a.in));
-    return csv(["Date", "Type", "From / to", "For", "In (sats)", "Out (sats)", "Fees (sats)", "Balance (sats)", "Rand (sponsor)"],
-      all.map(r => { bal += r.in - r.out - r.fee; return [r.d, r.kind, r.who, r.what, r.in || "", r.out || "", r.fee || "", bal, r.zar ?? ""]; }));
+    return csv(["Date", "Type", "From / to", "For", "In (sats)", "Out (sats)", "Fees (sats)", "Balance (sats)"],
+      all.map(r => { bal += r.in - r.out - r.fee; return [r.d, r.kind, r.who, r.what, r.in || "", r.out || "", r.fee || "", bal]; }));
   }
 
   /* ---------------------------------------------------------------- routes (admins only; server.js checks the role first) */

@@ -136,7 +136,6 @@
         '<div class="big"><span>Held now from ' + y + '</span><b>' + D.held + "</b></div>";
     }
     $("m-real").innerHTML = "Real so far: <b>" + n(M.received_sats) + " sats</b> received from partners in " + y +
-      (M.received_zar ? " (R" + M.received_zar.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ")" : "") +
       " and <b>" + n(M.paid_to_families_sats) + " sats</b> paid to families through the app.";
     const CAT = { paint: ["Paint and upkeep", "Paint, brushes and labour for new and repainted walls."],
                   other: ["Other costs", ""] };
