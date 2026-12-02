@@ -513,6 +513,15 @@ function open(file) {
   fixOnce("2026-12-02-casa-website-2", () => {
     db.prepare("update sponsors set website = 'https://casa.io/' where lower(trim(name)) = 'casa' and (website is null or trim(website) not like '%.%')").run();
   });
+  // 2026-12-02 (Luthando): Casa sponsors with a Casa Premium security plan worth $2,100 a year, not sats. Shown under Sponsor funding
+  // as 0 sats ("In kind"), so the sats total stays what was really received. Dates are a guess (Casa's video post); change them in admin.
+  fixOnce("2026-12-02-casa-plan-funding", () => {
+    const casa = db.prepare("select id from sponsors where lower(trim(name)) = 'casa'").get();
+    if (!casa || db.prepare("select 1 from sponsor_payments where sponsor_id = ?").get(casa.id)) return;
+    db.prepare(`insert into sponsor_payments(id, sponsor_id, received_on, amount_sats, purpose, renews_on, notes) values (?, ?, '2026-11-18', 0, ?, '2027-11-18', ?)`)
+      .run(require("node:crypto").randomUUID(), casa.id, "Casa Premium security plan, worth $2,100 a year",
+        "Given as a service, not sats: 5-key vault, onboarding hardware package, priority video support, shared accounts, video verification, Guardian Mode, Advisory Team. Dates set from the video post (18 Nov 2026); check them.");
+  });
   // 2026-12-02 (Luthando): Casper and Mural are graffiti Bitcoin Ekasi paid an artist to paint, so they are Bitcoin Ekasi walls, not thank-you walls.
   fixOnce("2026-12-02-casper-mural-ekasi", () => {
     db.prepare("update sponsors set kind = 'bitcoin_ekasi' where lower(trim(name)) in ('casper', 'caspei', 'mural')").run();

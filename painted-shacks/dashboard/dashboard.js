@@ -279,7 +279,7 @@
     const dmy = d => d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4);
     $("f-rows").innerHTML = f.rows.map(r => "<tr><td>" + dmy(r.received_on) + "</td><td>" + esc(r.purpose === "Painted Shacks" ? "Logo on a shack" : r.purpose) + "</td><td>" + link(r.sponsor, r.website) +
       '</td><td class="r">' + (r.amount_zar != null ? "R" + Number(r.amount_zar).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "–") +
-      '</td><td class="r">' + n(r.amount_sats) + "</td><td>" + (r.renews_on ? "Yearly · due " + esc(MONTHS[+r.renews_on.slice(5, 7) - 1] + " " + r.renews_on.slice(0, 4)) : "–") + "</td></tr>").join("");
+      '</td><td class="r">' + (r.amount_sats ? n(r.amount_sats) : "In kind") + "</td><td>" + (r.renews_on ? "Yearly · due " + esc(MONTHS[+r.renews_on.slice(5, 7) - 1] + " " + r.renews_on.slice(0, 4)) : "–") + "</td></tr>").join("");
     $("f-tzar").textContent = $("f-zar").textContent; $("f-tsats").textContent = n(f.total_sats);
     $("f-wrap").hidden = !f.rows.length; $("f-empty").hidden = !!f.rows.length;
     const up = f.rows.filter(r => r.renews_on && r.renews_on >= d.today).sort((a, b) => a.renews_on.localeCompare(b.renews_on)).slice(0, 2);
