@@ -50,7 +50,7 @@ function init({ db, pay, learn, send, Bad }) {
     const ownerShack = new Map();
     for (const s of shacks) if (s.owner_id && !ownerShack.has(s.owner_id)) ownerShack.set(s.owner_id, s);
     const activeOwners = [...ownerShack.values()].filter(s => s.owner_active).length;
-    const painted = shacks.filter(s => s.status === "painted" || s.status === "needs_repaint").length;
+    const painted = shacks.filter(s => ["painted", "needs_repaint", "to_replace"].includes(s.status)).length;
     const shackRef = s => (s ? { shack_no: s.shack_no, logo: s.sponsor || null } : null);
 
     /* -------------------------------------------------------------- inspections */
@@ -136,7 +136,7 @@ function init({ db, pay, learn, send, Bad }) {
       const k = keyOf(s.area);
       if (!groups.has(k)) groups.set(k, { name: k ? s.area.trim() : null, shacks: 0, painted: 0, lessons: 0, lat: null, lng: null, radius_m: null });
       const g = groups.get(k); g.shacks++;
-      if (s.status === "painted" || s.status === "needs_repaint") g.painted++;
+      if (["painted", "needs_repaint", "to_replace"].includes(s.status)) g.painted++;
     }
     for (const c of comps) { const s = ownerShack.get(c.owner_id); if (s) groups.get(keyOf(s.area)).lessons++; }
     const sections = [...groups.values()].filter(g => g.shacks > 0 || g.lat != null)
@@ -233,6 +233,8 @@ function init({ db, pay, learn, send, Bad }) {
     const accountability = {
       year,
       walls: WALL_KINDS.map(k => ({ ...k, count: wallCount.get(k.key) || 0 })),
+      // Logos still painted on walls that are open for a new partner (status "To replace"), e.g. Voltage.
+      open_logos: [...new Set(shacks.filter(s => s.status === "to_replace" && s.sponsor).map(s => s.sponsor))].sort(),
       partners,
       money: { received_sats: inYear.reduce((a, r) => a + r.amount_sats, 0),
                paid_to_families_sats: outMonths.reduce((a, m) => a + m.sats, 0) + past.reduce((a, p) => a + p.amount_sats, 0), fees_sats: outMonths.reduce((a, m) => a + m.fees, 0), ledger },

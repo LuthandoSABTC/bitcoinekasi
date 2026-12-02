@@ -82,7 +82,9 @@
     const base = GROUPS.map(([key, label, desc]) => { const list = sp.filter(s => kindOf(s) === key);
       return { key, label, desc, list, count: list.reduce((t, s) => t + s.walls, 0) }; });
     const open = (a.walls.find(w => w.key === "open") || {}).count || 0;
-    if (open) base.push({ key: "open", label: "Open for a new partner", desc: "Will be repainted for the next partner.", list: [], count: open });
+    const openLogos = (a.open_logos || []).map(name => ({ name, walls: 1 }));
+    if (open) base.push({ key: "open", label: "Open for a new partner", list: openLogos, count: open,
+      desc: openLogos.length ? "Will be repainted for the next partner. Still showing the logo below until then." : "Will be repainted for the next partner." });
     // Walls in "Payment pending" or "Under review" are already counted in a group above (usually "Other logos").
     // Take them out of those groups so all the rows add up to the real number of walls.
     let move = extra.reduce((t, w) => t + w.count, 0);

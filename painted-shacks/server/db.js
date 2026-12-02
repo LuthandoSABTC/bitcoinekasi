@@ -505,6 +505,11 @@ function open(file) {
   fixOnce("2026-12-02-voltage-not-partner", () => {
     db.prepare("update sponsors set payment_status = 'never_paid', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') where lower(trim(name)) = 'voltage' and payment_status = 'ongoing_in_kind'").run();
   });
+  // 2026-12-02 (Luthando): Voltage declined to continue, so its wall is open for a new partner ("To replace" keeps the logo name until repainted).
+  fixOnce("2026-12-02-voltage-wall-open", () => {
+    db.prepare(`update shacks set status = 'to_replace', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+                where status = 'painted' and sponsor_id in (select id from sponsors where lower(trim(name)) = 'voltage')`).run();
+  });
   // 2026-12-02 (Luthando): Casa's website, when admin has none yet.
   fixOnce("2026-12-02-casa-website", () => {
     db.prepare("update sponsors set website = 'https://casa.io/' where lower(trim(name)) = 'casa' and (website is null or trim(website) = '')").run();
