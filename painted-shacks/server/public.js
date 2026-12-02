@@ -252,21 +252,18 @@ function init({ db, pay, learn, send, Bad }) {
     };
 
     // Send sats to a family (Luthando, 2 Dec 2026): the Lightning address of each active owner who has finished at least one lesson
-    // in the app, unless an admin turned it off. Shack number and section only: never names or phones.
+    // in the app, unless an admin turned it off. Shown by the logo on their wall: never names or phones.
     const startedOwners = new Set(comps.map(c => c.owner_id));
     // The shack's name (the one owners pick in the learning app), shown instead of its number (Luthando, 2 Dec 2026).
     const shackName = new Map(db.prepare("select id, trim(name) as name from shacks where name is not null and trim(name) <> ''").all().map(r => [r.id, r.name]));
     const tipRows = db.prepare("select id, lightning_address from owners where active = 1 and show_address_publicly = 1 and lightning_address is not null").all();
     const tips = tipRows.filter(o => startedOwners.has(o.id) && ownerShack.has(o.id) && /^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(o.lightning_address))
       .map(o => { const s = ownerShack.get(o.id), nm = shackName.get(s.id) ?? null;
-        return { shack_no: s.shack_no, shack_name: nm, section: (s.area || "").trim() || null, address: o.lightning_address.toLowerCase() }; })
+        return { shack_no: s.shack_no, shack_name: nm, address: o.lightning_address.toLowerCase() }; })
       .sort((a, b) => a.shack_no - b.shack_no);
     // Shown by the logo on their wall, not a number (Luthando, 2 Dec 2026). The shack's own name if it has no logo.
-    // Two walls with the same logo get their section added; still the same, a counter.
+    // Two walls with the same logo are numbered, e.g. "Bitcoin Ekasi (1)". No section names (Luthando, 2 Dec 2026).
     for (const t of tips) { const s = shacks.find(x => x.shack_no === t.shack_no); t.label = (s && s.sponsor) || t.shack_name || "Bitcoin Ekasi family"; }
-    const count = new Map();
-    for (const t of tips) count.set(t.label, (count.get(t.label) || 0) + 1);
-    for (const t of tips) if (count.get(t.label) > 1 && t.section) t.label += " · " + t.section;
     const seenLabel = new Map();
     for (const t of tips) { const k = seenLabel.get(t.label) || 0; seenLabel.set(t.label, k + 1); }
     const nth = new Map();
