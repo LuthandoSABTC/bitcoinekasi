@@ -261,6 +261,16 @@ function init({ db, pay, learn, send, Bad }) {
       .map(o => { const s = ownerShack.get(o.id), nm = shackName.get(s.id) ?? null;
         return { shack_no: s.shack_no, shack_name: nm, section: (s.area || "").trim() || null, address: o.lightning_address.toLowerCase() }; })
       .sort((a, b) => a.shack_no - b.shack_no);
+    // Shown by the logo on their wall, not a number (Luthando, 2 Dec 2026). The shack's own name if it has no logo.
+    // Two walls with the same logo get their section added; still the same, a counter.
+    for (const t of tips) { const s = shacks.find(x => x.shack_no === t.shack_no); t.label = (s && s.sponsor) || t.shack_name || "Bitcoin Ekasi family"; }
+    const count = new Map();
+    for (const t of tips) count.set(t.label, (count.get(t.label) || 0) + 1);
+    for (const t of tips) if (count.get(t.label) > 1 && t.section) t.label += " · " + t.section;
+    const seenLabel = new Map();
+    for (const t of tips) { const k = seenLabel.get(t.label) || 0; seenLabel.set(t.label, k + 1); }
+    const nth = new Map();
+    for (const t of tips) if (seenLabel.get(t.label) > 1) { const k = (nth.get(t.label) || 0) + 1; nth.set(t.label, k); t.label += " (" + k + ")"; }
 
     return {
       generated_at: nowIso, tips, today, refresh_seconds: Math.round(CACHE_MS / 1000), place: map.place_name,

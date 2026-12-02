@@ -68,7 +68,7 @@ test("no names, phones, notes, private addresses or hidden payments; public numb
   for (const secret of ["Thandi", "Sipho", "Gone Owner", "0721112222", "0823334444", "sipho@private.example", "gone@blink.sv", "owner note", "shack note",
                         "inspection note", "999999", "hash-secret", "javascript:", "pin", "o1", "o2", "s1\""])
     assert.ok(!text.includes(secret), `public data must not contain ${secret}`);
-  assert.deepEqual(d.tips, [{ shack_no: 7, shack_name: null, section: "Section A", address: "thandi@blink.sv" }],
+  assert.deepEqual(d.tips, [{ shack_no: 7, shack_name: null, section: "Section A", address: "thandi@blink.sv", label: "Fedi" }],
     "only active owners who started lessons and weren't turned off show a Lightning address, by shack number only");
   assert.equal(d.tiles.shacks_painted.of, 4, "removed shacks are left out");
   assert.deepEqual(d.tiles.good_condition, { value: 1, of: 2 });
