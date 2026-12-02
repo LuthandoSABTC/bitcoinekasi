@@ -88,7 +88,10 @@
     const bonus = pr.data_bonus_sats || 0;
     $("t-pay").textContent = n(pr.sats_per_week) + " sats for each finished week" +
       (bonus ? ", plus " + n(bonus) + " sats a month for mobile data once at least one week is done, up to " + n(pr.sats_per_week * pr.max_weeks + bonus) : ", up to " + n(pr.sats_per_week * pr.max_weeks)) +
-      " sats a month, paid over Lightning on the last Friday of the month.";
+      " sats a month, paid over Lightning on the last Friday of the month." +
+      (pr.moved_paydays || []).map(m => " " + LONG[+m.period.slice(5) - 1] + " " + m.period.slice(0, 4) + " is paid on " +
+        ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][new Date(m.pay_date + "T12:00:00Z").getUTCDay()] + " " + day(m.pay_date) +
+        (m.period.endsWith("-12") ? " instead, because of Christmas." : " instead.")).join("");
     const signed = R.agreements_signed != null;
     $("toc-agree").innerHTML = signed ? "›" : SAMPLE; $("a-tag").hidden = signed;
     if (signed) { $("a-n").textContent = n(R.agreements_signed); $("a-t").textContent = (R.agreements_signed === 1 ? "household has" : "households have") + " signed this year's agreement"; }
@@ -145,6 +148,8 @@
       spend = parts.map(([k, v, desc]) => [k, Math.round(v / total * 100), short(v), desc]);
     }
     $("m-spend").innerHTML = (spend.length ? "" : '<p class="empty">Nothing paid out yet this year.</p>') + spend.map(([k, p, sats, desc]) => '<div class="row spend"><div class="h"><b>' + k + '</b><span><span class="pct">' + p + "%</span><small>" + sats + ' sats</small></span></div><div class="bar"><i style="width:' + p + '%"></i></div><p>' + desc + "</p></div>").join("");
+    // Payouts before the app were for attending the monthly classes; the app pays for lessons and cleaning checks.
+    $("m-before").hidden = !M.ledger.some(r => r.out_sats > 0 && r.date < (pr.start_date || "9999"));
     const ledger = [...M.ledger.map(r => ({ date: r.date, what: r.what + (r.from ? " · " + r.from : ""), in: r.in_sats, out: r.out_sats, proof: r.proof })),
       ...R.entries.map(e => ({ date: e.date, what: e.what, in: e.direction === "in" ? e.sats : 0, out: e.direction === "out" ? e.sats : 0, proof: e.proof }))];
     const hasPayouts = M.ledger.some(r => r.out_sats > 0);

@@ -8,7 +8,7 @@
 //  * The numbers are worked out at most once a minute and kept in memory, so many visitors cost the small
 //    server almost nothing.
 "use strict";
-const { addDays, monthName } = require("./payments");
+const { addDays, monthName, lastFriday } = require("./payments");
 
 const CACHE_MS = Number(process.env.PUBLIC_CACHE_SECONDS || 60) * 1000;
 const SA = 2 * 3600e3;                                                    // South Africa time (no daylight saving)
@@ -253,7 +253,10 @@ function init({ db, pay, learn, send, Bad }) {
       month: { period: month, title: monthName(month) },
       round: { period, title: monthName(period), pay_date: payDate, lessons: round.length, owners: perOwner.size, sats: roundSats },
       programme: { start_date: ls.start_date || null, started, total_weeks: ls.total_weeks, published_lessons: published,
-                   sats_per_week: ps.sats_per_week, max_weeks: ps.max_weeks, data_bonus_sats: ps.data_bonus_sats || 0 },
+                   sats_per_week: ps.sats_per_week, max_weeks: ps.max_weeks, data_bonus_sats: ps.data_bonus_sats || 0,
+                   // Paydays moved off the last Friday (set in admin), from this month on, e.g. December 2026 on Wed 30 Dec.
+                   moved_paydays: db.prepare("select period, pay_date from paydays where period >= ? order by period").all(period)
+                     .filter(r => r.pay_date !== lastFriday(r.period)) },
       tiles: {
         shacks_painted: { value: painted, of: shacks.length },
         lesson_this_week: { value: ownersThisWeek, of: activeOwners },
