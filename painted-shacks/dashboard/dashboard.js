@@ -281,7 +281,9 @@
       '</td><td class="r">' + (r.amount_sats ? n(r.amount_sats) : "In kind") + "</td><td>" + (r.renews_on ? "Yearly · due " + esc(MONTHS[+r.renews_on.slice(5, 7) - 1] + " " + r.renews_on.slice(0, 4)) : "–") + "</td></tr>").join("");
     $("f-tsats").textContent = n(f.total_sats);
     $("f-wrap").hidden = !f.rows.length; $("f-empty").hidden = !!f.rows.length;
-    const up = f.rows.filter(r => r.renews_on && r.renews_on >= d.today).sort((a, b) => a.renews_on.localeCompare(b.renews_on)).slice(0, 2);
+    // Every paid partner's next renewal, soonest first (one per partner).
+    const seen = new Set(), up = f.rows.filter(r => r.renews_on && r.renews_on >= d.today).sort((a, b) => a.renews_on.localeCompare(b.renews_on))
+      .filter(r => !seen.has(r.sponsor) && seen.add(r.sponsor));
     $("renew").innerHTML = up.map((r, i) => {
       const total = Math.max(1, dayDiff(r.received_on, r.renews_on)), gone = Math.max(0, dayDiff(r.received_on, d.today));
       const left = dayDiff(d.today, r.renews_on), mths = Math.round(left / 30.4);
