@@ -522,6 +522,17 @@ function open(file) {
       .run(require("node:crypto").randomUUID(), casa.id, "Casa Premium security plan, worth $2,100 a year",
         "Given as a service, not sats: 5-key vault, onboarding hardware package, priority video support, shared accounts, video verification, Guardian Mode, Advisory Team. Dates set from the video post (18 Nov 2026); check them.");
   });
+  // 2026-12-02 (Luthando): Aqua's video link pointed to a January 2024 post. This year's is the 15 July 2026 one.
+  fixOnce("2026-12-02-aqua-video-2026", () => {
+    const url = "https://x.com/BitcoinEkasi/status/2077407843066536261";
+    const aqua = db.prepare("select id from sponsors where lower(name) like 'aqua%'").get();
+    if (!aqua) return;
+    db.prepare("update shacks set x_post_url = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') where sponsor_id = ? and (x_post_url is null or x_post_url like '%/1746187906727743661%')").run(url, aqua.id);
+    const post = db.prepare("select id, video_x_url from partner_posts where sponsor_id = ?").get(aqua.id);
+    if (!post) db.prepare("insert into partner_posts(id, sponsor_id, video_on, video_x_url) values (?, ?, '2026-07-15', ?)").run(require("node:crypto").randomUUID(), aqua.id, url);
+    else if (!post.video_x_url || post.video_x_url.includes("1746187906727743661"))
+      db.prepare("update partner_posts set video_x_url = ?, video_on = '2026-07-15', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') where id = ?").run(url, post.id);
+  });
   // 2026-12-02 (Luthando): Casper and Mural are graffiti Bitcoin Ekasi paid an artist to paint, so they are Bitcoin Ekasi walls, not thank-you walls.
   fixOnce("2026-12-02-casper-mural-ekasi", () => {
     db.prepare("update sponsors set kind = 'bitcoin_ekasi' where lower(trim(name)) in ('casper', 'caspei', 'mural')").run();
