@@ -303,7 +303,7 @@
       ["thanks", "Thank-you walls", "Painted by the team to thank a project. Not sponsors, and they pay nothing."],
       ["ekasi", "Bitcoin Ekasi", "Our own logo, and graffiti we paid an artist to paint."],
       ["other", "Other logos on the walls", "Bitcoin projects and communities shown on family homes."]];
-    const chip = s => { const u = safeUrl(s.website), label = esc(s.name) + (s.walls > 1 ? " <small>×" + s.walls + "</small>" : "");
+    const chip = s => { const u = safeUrl(s.website) || (/^casa$/i.test(s.name.trim()) ? "https://casa.io/" : null), label = esc(s.name) + (s.walls > 1 ? " <small>×" + s.walls + "</small>" : "");
       return u ? '<a class="spl chip-l" href="' + esc(u) + '" target="_blank" rel="noopener">' + label + " ↗</a>" : "<span>" + label + "</span>"; };
     $("sponsors").innerHTML = GROUPS.map(([k, title, desc]) => { const list = d.sponsors.filter(s => kind(s) === k);
       return list.length ? '<div class="logogrp"><h3>' + title + "</h3><p>" + desc + '</p><div class="sponsors">' + list.map(chip).join("") + "</div></div>" : ""; }).join("") ||

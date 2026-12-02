@@ -509,6 +509,10 @@ function open(file) {
   fixOnce("2026-12-02-casa-website", () => {
     db.prepare("update sponsors set website = 'https://casa.io/' where lower(trim(name)) = 'casa' and (website is null or trim(website) = '')").run();
   });
+  // Casa's website may hold something that isn't a link (e.g. "-" or "Casa"); set it unless it already is a web address.
+  fixOnce("2026-12-02-casa-website-2", () => {
+    db.prepare("update sponsors set website = 'https://casa.io/' where lower(trim(name)) = 'casa' and (website is null or trim(website) not like '%.%')").run();
+  });
   // 2026-12-02 (Luthando): Casper and Mural are graffiti Bitcoin Ekasi paid an artist to paint, so they are Bitcoin Ekasi walls, not thank-you walls.
   fixOnce("2026-12-02-casper-mural-ekasi", () => {
     db.prepare("update sponsors set kind = 'bitcoin_ekasi' where lower(trim(name)) in ('casper', 'caspei', 'mural')").run();

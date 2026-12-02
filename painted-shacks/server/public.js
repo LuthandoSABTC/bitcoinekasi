@@ -16,7 +16,13 @@ const saDay = iso => new Date(Date.parse(iso) + SA).toISOString().slice(0, 10);
 const saHour = iso => new Date(Date.parse(iso) + SA).getUTCHours();
 const weekStart = d => addDays(d, -((new Date(d + "T00:00:00Z").getUTCDay() + 6) % 7));
 const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : null);
-const webLink = u => (typeof u === "string" && /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : null);
+// A website typed without https:// (e.g. "casa.io") still becomes a link.
+const webLink = u => {
+  if (typeof u !== "string") return null;
+  u = u.trim();
+  if (/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/[^\s"'<>]*)?$/i.test(u)) u = "https://" + u;
+  return /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : null;
+};
 
 function init({ db, pay, learn, send, Bad }) {
   let cache = null, cacheAt = 0;
