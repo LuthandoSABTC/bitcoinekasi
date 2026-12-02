@@ -137,11 +137,6 @@ function init({ db, pay, learn, send, Bad }) {
     const funding = db.prepare(`select p.received_on, p.purpose, p.amount_sats, p.amount_zar, p.renews_on, sp.name as sponsor, sp.website, p.proof_url
       from sponsor_payments p join sponsors sp on sp.id = p.sponsor_id where p.show_publicly = 1 order by p.received_on desc`).all()
       .map(({ proof_url, ...r }) => ({ ...r, website: webLink(r.website), proof: webLink(proof_url) }));
-    const sponsorWalls = new Map();
-    for (const s of shacks) if (s.sponsor && s.status !== "free_wall") {
-      const e = sponsorWalls.get(s.sponsor) || { name: s.sponsor, website: webLink(s.website), walls: 0 };
-      e.walls++; sponsorWalls.set(s.sponsor, e);
-    }
 
     /* -------------------------------------------------------------- accountability page (/dashboard/accountability/) */
     const year = today.slice(0, 4);
@@ -159,6 +154,14 @@ function init({ db, pay, learn, send, Bad }) {
       if (s.sponsor_kind === "bitcoin_ekasi") return "ekasi";
       return { paying: "paid", ongoing_in_kind: "in_kind", lapsed: "renewal" }[s.sponsor_status] || "thanks";
     };
+    // Logos on the walls (live view), each with what kind of wall it is, so thank-you walls are never called sponsors.
+    const sponsorWalls = new Map();
+    for (const s of shacks) {
+      const kind = wallKind(s);
+      if (kind === "open" || !s.sponsor) continue;
+      const e = sponsorWalls.get(s.sponsor) || { name: s.sponsor, website: webLink(s.website), walls: 0, kind };
+      e.walls++; sponsorWalls.set(s.sponsor, e);
+    }
     const wallCount = new Map();
     for (const s of shacks) wallCount.set(wallKind(s), (wallCount.get(wallKind(s)) || 0) + 1);
     const partnerMap = new Map();

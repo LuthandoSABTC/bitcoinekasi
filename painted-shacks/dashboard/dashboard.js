@@ -293,9 +293,19 @@
 
   /* ------------------------------------------------------------------ tips + sponsors */
   function tips(d) {
-    $("sponsors").innerHTML = d.sponsors.map(s => { const u = safeUrl(s.website), label = esc(s.name) + (s.walls > 1 ? " <small>×" + s.walls + "</small>" : "");
-      return u ? '<a class="spl chip-l" href="' + esc(u) + '" target="_blank" rel="noopener">' + label + " ↗</a>" : "<span>" + label + "</span>"; }).join("") ||
-      '<p class="desc">Sponsors show here once their logo is on a wall.</p>';
+    // Grouped by what each wall is. Only paid partners are called sponsors (Casa is paid; its admin record may still say in-kind).
+    const PAID = /^casa$/i;
+    const kind = s => (PAID.test(s.name) ? "paid" : s.kind);
+    const GROUPS = [["paid", "Paid partners", "They pay in sats for their logo. This money pays the families."],
+      ["in_kind", "In-kind partners", "They give services or products instead of sats."],
+      ["ekasi", "Bitcoin Ekasi", "Our own logo."],
+      ["renewal", "Earlier partners", "Partners from an earlier year, not renewed yet."],
+      ["thanks", "Thank-you walls", "Painted by the team to thank a project. Not sponsors, and they pay nothing."]];
+    const chip = s => { const u = safeUrl(s.website), label = esc(s.name) + (s.walls > 1 ? " <small>×" + s.walls + "</small>" : "");
+      return u ? '<a class="spl chip-l" href="' + esc(u) + '" target="_blank" rel="noopener">' + label + " ↗</a>" : "<span>" + label + "</span>"; };
+    $("sponsors").innerHTML = GROUPS.map(([k, title, desc]) => { const list = d.sponsors.filter(s => (kind(s) || "thanks") === k);
+      return list.length ? '<div class="logogrp"><h3>' + title + "</h3><p>" + desc + '</p><div class="sponsors">' + list.map(chip).join("") + "</div></div>" : ""; }).join("") ||
+      '<p class="desc">Logos show here once they are on a wall.</p>';
   }
 
   /* ------------------------------------------------------------------ load + refresh */

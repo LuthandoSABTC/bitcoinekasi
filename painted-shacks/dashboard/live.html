@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Painted Shacks Dashboard</title>
-<meta name="description" content="Live numbers from Bitcoin Ekasi's Painted Shacks in JCC Camp, Mossel Bay: painted shacks, lessons finished, sats paid to owners, sponsors.">
+<meta name="description" content="Live numbers from Bitcoin Ekasi's Painted Shacks in JCC Camp, Mossel Bay: painted shacks, lessons finished, sats paid to owners, logos on the walls.">
 <link rel="icon" href="ekasi-sign.png">
 <link rel="preload" href="fonts/pixelify-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <script>try{if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed')}catch(e){}</script>
@@ -131,6 +131,7 @@ table.fund{width:100%;border-collapse:collapse;font:400 13px var(--mono);font-va
 .sponsors{display:flex;flex-wrap:wrap;gap:8px}
 .sponsors span{border:1px solid var(--ink);padding:6px 10px;font:500 12px var(--mono);background:var(--panel)}
 .sponsors small{color:var(--ink2)}
+.logogrp{margin:0 0 16px}.logogrp h3{font:600 13px var(--mono);margin:0 0 4px;text-transform:uppercase;letter-spacing:.04em}.logogrp p{margin:0 0 8px;font-size:13px;color:var(--ink2)}
 footer .in{padding-block:24px 40px;font:400 12px var(--mono);color:var(--ink2);display:grid;gap:6px}
 @media (max-width:820px){
   .hero .in,.mapgrid,.feedgrid{grid-template-columns:1fr}
@@ -163,13 +164,13 @@ html.embed .top,html.embed .sub{display:none}
     <div style="display:flex;align-items:stretch">
       <button class="theme" id="theme" aria-label="Switch light or dark">☼</button>
       <nav class="main" aria-label="Main">
-        <a class="on" href="#stats">Stats</a><a href="#shacks">Shacks</a><a href="#lessons">Lessons</a><a href="#tips">Sponsors</a><a href="./">Report</a>
+        <a class="on" href="#stats">Stats</a><a href="#shacks">Shacks</a><a href="#lessons">Lessons</a><a href="#tips">Logos</a><a href="./">Report</a>
       </nav>
     </div>
   </div>
 </header>
 <div class="sub"><div class="in">
-  <a href="#shacks">[Active sections]</a><span>|</span><a href="#feed">Latest</a><span>|</span><a href="#highlights">Highlights</a><span>|</span><a href="#lessons">Every month</a><span>|</span><a href="#funding">Funding</a><span>|</span><a href="#tips">Sponsors</a><span>|</span><span class="status" id="status">Loading live data…</span>
+  <a href="#shacks">[Active sections]</a><span>|</span><a href="#feed">Latest</a><span>|</span><a href="#highlights">Highlights</a><span>|</span><a href="#lessons">Every month</a><span>|</span><a href="#funding">Funding</a><span>|</span><a href="#tips">Logos</a><span>|</span><span class="status" id="status">Loading live data…</span>
 </div></div>
 
 <main id="app" aria-busy="true">
@@ -285,11 +286,11 @@ html.embed .top,html.embed .sub{display:none}
 <section class="blk" id="funding">
   <div class="in">
     <h2>Sponsor funding</h2>
-    <p class="desc">Money that sponsors put in for their logos on the shacks. It pays the owners' sats.</p>
+    <p class="desc">Money that paid partners put in for their logos on the shacks. It pays the owners' sats.</p>
     <div class="leaders money" style="margin-top:4px">
       <div><span>sats received</span><i></i><b id="f-sats">0</b></div>
       <div><span>in rand</span><i></i><b id="f-zar">R0</b></div>
-      <div><span>sponsors</span><i></i><b id="f-n">0</b></div>
+      <div><span>paid partners</span><i></i><b id="f-n">0</b></div>
     </div>
     <div class="tablewrap" id="f-wrap">
       <table class="fund">
@@ -306,9 +307,9 @@ html.embed .top,html.embed .sub{display:none}
 <section class="blk" id="tips">
   <div class="in feedgrid">
     <div>
-      <h2>Sponsors</h2>
-      <p class="desc">Whose logos are on the walls.</p>
-      <div class="sponsors" id="sponsors"></div>
+      <h2>Logos on the walls</h2>
+      <p class="desc">Only paid partners are sponsors. Other logos thank a project or belong to Bitcoin Ekasi.</p>
+      <div id="sponsors"></div>
     </div>
   </div>
 </section>
