@@ -68,9 +68,10 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
                   inspections: i.total, inspections_passed: i.passed, latest_inspection: i.latest, latest_inspection_on: i.latest_on });
     }
     // This sponsor's own video post and reach (impressions, views). Never other sponsors' numbers.
-    const v = db.prepare("select video_on, video_x_url, video_nostr_url, impressions, views, coming_soon, note from partner_posts where sponsor_id = ?").get(u.sponsor_id);
+    const v = db.prepare("select video_on, video_x_url, video_nostr_url, photo_on, photo_x_url, photo_nostr_url, impressions, views, coming_soon, note from partner_posts where sponsor_id = ?").get(u.sponsor_id);
     const link = x => (typeof x === "string" && /^https:\/\//i.test(x) ? x : null);
-    const reach = v ? { video_on: v.video_on || null, x: link(v.video_x_url), nostr: link(v.video_nostr_url), impressions: v.impressions ?? null,
+    const reach = v ? { video_on: v.video_on || null, x: link(v.video_x_url), nostr: link(v.video_nostr_url),
+                        photo: { on: v.photo_on || null, x: link(v.photo_x_url), nostr: link(v.photo_nostr_url) }, impressions: v.impressions ?? null,
                         views: v.views ?? null, coming_soon: !!v.coming_soon, note: v.note || null } : null;
     return {
       sponsor: u.sponsor, link: u.slug, reach, today, total_weeks: ls.total_weeks || 20, start_date: ls.start_date || null, families: rows,

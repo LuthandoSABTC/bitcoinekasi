@@ -533,6 +533,9 @@ function open(file) {
     else if (!post.video_x_url || post.video_x_url.includes("1746187906727743661"))
       db.prepare("update partner_posts set video_x_url = ?, video_on = '2026-07-15', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') where id = ?").run(url, post.id);
   });
+  // 2026-12-02 (Luthando): partners are promised a photo post as well as a video post. Links shown on the report.
+  if (!db.prepare("select 1 from pragma_table_info('partner_posts') where name = 'photo_x_url'").get())
+    db.exec("alter table partner_posts add column photo_on text; alter table partner_posts add column photo_x_url text; alter table partner_posts add column photo_nostr_url text;");
   // 2026-12-02 (Luthando): Casper and Mural are graffiti Bitcoin Ekasi paid an artist to paint, so they are Bitcoin Ekasi walls, not thank-you walls.
   fixOnce("2026-12-02-casper-mural-ekasi", () => {
     db.prepare("update sponsors set kind = 'bitcoin_ekasi' where lower(trim(name)) in ('casper', 'caspei', 'mural')").run();

@@ -215,6 +215,7 @@ function init({ db, pay, learn, send, Bad }) {
     for (const [sid, e] of partnerMap) {
       const v = videos.get(sid);
       if (v) e.video = { on: v.video_on || null, x: webLink(v.video_x_url), nostr: webLink(v.video_nostr_url),
+                         photo: { on: v.photo_on || null, x: webLink(v.photo_x_url), nostr: webLink(v.photo_nostr_url) },
                          coming_soon: !!v.coming_soon, note: v.note || null };
     }
     // Cleaning inspections this year: totals only (each family's results are for paid partners, see partner.js).

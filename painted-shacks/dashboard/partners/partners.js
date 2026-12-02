@@ -65,6 +65,8 @@
     if (v) {
       const links = [v.x && '<a href="' + esc(v.x) + '" target="_blank" rel="noopener">Watch on X ↗</a>', v.nostr && '<a href="' + esc(v.nostr) + '" target="_blank" rel="noopener">Watch on nostr ↗</a>'].filter(Boolean);
       $("r-post").innerHTML = (v.video_on ? "Posted " + esc(day(v.video_on)) : v.coming_soon ? "Video coming soon" : "") + (links.length ? (v.video_on || v.coming_soon ? " · " : "") + links.join(" · ") : "");
+      const ph = v.photo || {}, plinks = [ph.x && '<a href="' + esc(ph.x) + '" target="_blank" rel="noopener">Photo on X ↗</a>', ph.nostr && '<a href="' + esc(ph.nostr) + '" target="_blank" rel="noopener">Photo on nostr ↗</a>'].filter(Boolean);
+      $("r-photo").innerHTML = ph.on || plinks.length ? "Photo post" + (ph.on ? ": posted " + esc(day(ph.on)) : "") + (plinks.length ? " · " + plinks.join(" · ") : "") : "";
       $("r-imp").textContent = v.impressions != null ? n(v.impressions) : "Soon";
       $("r-views").textContent = v.views != null ? n(v.views) : "Soon";
       $("r-note").textContent = v.note || "Reach is added about four weeks after posting. Only you see these numbers.";

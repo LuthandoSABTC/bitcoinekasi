@@ -174,6 +174,12 @@
         if (extra.x) links.push('<a href="' + esc(extra.x) + '" target="_blank" rel="noopener">Watch on X ↗</a>');
         if (extra.nostr) links.push('<a href="' + esc(extra.nostr) + '" target="_blank" rel="noopener">Watch on nostr ↗</a>');
       } else if (extra && extra.soon) h += "<p>Video coming soon</p>";
+      const ph = v && v.photo;
+      if (ph && (ph.x || ph.nostr || ph.on)) {
+        if (ph.on) h += "<p>Photo posted " + esc(day(ph.on)) + "</p>";
+        if (safeUrl(ph.x)) links.push('<a href="' + esc(ph.x) + '" target="_blank" rel="noopener">Photo on X ↗</a>');
+        if (safeUrl(ph.nostr)) links.push('<a href="' + esc(ph.nostr) + '" target="_blank" rel="noopener">Photo on nostr ↗</a>');
+      }
       if (links.length) h += '<div class="links">' + links.join("") + "</div>";
       return h + "</div>";
     }).join("") || '<p class="empty">Partners show here once their payment is recorded.</p>';

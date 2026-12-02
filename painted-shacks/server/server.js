@@ -55,7 +55,7 @@ const T = {
   past_payouts: {
     cols: { period: "text!", paid_on: "date!", households: "int!", amount_sats: "int!", proof_url: "url" } },
   partner_posts: {
-    cols: { sponsor_id: "id!", video_on: "date", video_x_url: "url", video_nostr_url: "url", impressions: "int", views: "int",
+    cols: { sponsor_id: "id!", video_on: "date", video_x_url: "url", video_nostr_url: "url", photo_on: "date", photo_x_url: "url", photo_nostr_url: "url", impressions: "int", views: "int",
             coming_soon: "bool", note: "text" } },
   owners: {
     cols: { full_name: "text", phone: "text", age: "int", occupation: "text", lightning_address: "lnaddr", show_address_publicly: "bool",

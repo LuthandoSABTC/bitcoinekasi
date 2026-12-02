@@ -581,8 +581,8 @@ pages.sponsor = id => {
         ${pays.map(p => `<tr><td>${fmtDate(p.received_on)}</td><td class="r num">${fmtSats(p.amount_sats)}</td><td class="r num">${fmtZar(p.amount_zar)}</td><td>${fmtDate(p.renews_on)}</td><td class="r"><a href="#/payment/${p.id}">Edit</a></td></tr>`).join("")}
       </tbody></table></div>` : '<p class="muted" style="margin:0">No payments recorded.</p>'}</div>
     ${(() => { const v = cache.ps_partner_posts.find(x => x.sponsor_id === s.id);
-      return `<div class="card"><div class="head" style="margin:0"><h2>Video post on the public report</h2><a class="btn small" href="#/video/${v ? v.id : "new?sponsor=" + s.id}">${v ? "Edit" : "Add"}</a></div>
-      <p class="muted" style="margin:0">${v ? esc([v.video_on ? "Posted " + fmtDate(v.video_on) : v.coming_soon ? "Coming soon" : "No date", v.impressions != null ? fmtSats(v.impressions) + " impressions" : "", v.views != null ? fmtSats(v.views) + " views" : ""].filter(Boolean).join(" · "))
+      return `<div class="card"><div class="head" style="margin:0"><h2>Video and photo posts on the public report</h2><a class="btn small" href="#/video/${v ? v.id : "new?sponsor=" + s.id}">${v ? "Edit" : "Add"}</a></div>
+      <p class="muted" style="margin:0">${v ? esc([v.video_on ? "Posted " + fmtDate(v.video_on) : v.coming_soon ? "Coming soon" : "No date", v.impressions != null ? fmtSats(v.impressions) + " impressions" : "", v.views != null ? fmtSats(v.views) + " views" : "", v.photo_x_url || v.photo_nostr_url ? "photo post added" : "no photo post yet"].filter(Boolean).join(" · "))
         : "Not added yet. The public report shows the draft's text for paid partners until you add it."}</p></div>`; })()}
     <div class="card" id="plogins"><h2>Private partner link</h2><p class="muted" style="margin:0">Loading…</p></div>
     <div class="card"><div class="head" style="margin:0"><h2>Contacts</h2><a class="btn small" href="#/contact/new?sponsor=${s.id}">Add contact</a></div>
@@ -1032,7 +1032,7 @@ pages.video = (id, params) => {
   const sp = byId("ps_sponsors", v.sponsor_id);
   shell("sponsors", `
     <a class="back" href="#/sponsor/${esc(v.sponsor_id)}">${I.back}${esc(sp?.name || "Sponsor")}</a>
-    <div class="head"><h1>Video post: ${esc(sp?.name || "")}</h1></div>
+    <div class="head"><h1>Video and photo posts: ${esc(sp?.name || "")}</h1></div>
     <form class="card f" id="form"><div class="fields">
       <label class="fld">Video posted on<input type="date" name="video_on" value="${esc(v.video_on)}"></label>
       <label class="check fld"><input type="checkbox" name="coming_soon" ${v.coming_soon ? "checked" : ""}> Not posted yet: show "Video coming soon"</label>
@@ -1040,13 +1040,15 @@ pages.video = (id, params) => {
       <label class="fld wide">Video on nostr<input type="url" name="video_nostr_url" value="${esc(v.video_nostr_url)}" placeholder="https://primal.net/e/…"></label>
       <label class="fld">Impressions on X<input type="number" name="impressions" min="0" step="1" value="${esc(v.impressions)}"><span class="hint">From X analytics, four weeks after posting. Only this partner sees it, after signing in.</span></label>
       <label class="fld">Video views<input type="number" name="views" min="0" step="1" value="${esc(v.views)}"></label>
-      <label class="fld wide">Note (public)<input type="text" name="note" maxlength="200" value="${esc(v.note)}" placeholder="e.g. Reach is added four weeks after posting."></label></div>
-      <p class="hint" style="margin:0">The wall photo post comes from each shack's "X post" link.</p>
-      <div class="actions"><button class="btn" type="submit">Save video post</button>${!isNew ? '<button class="btn danger" type="button" id="del" style="margin-left:auto">Delete</button>' : ""}</div>
+      <label class="fld wide">Note (public)<input type="text" name="note" maxlength="200" value="${esc(v.note)}" placeholder="e.g. Reach is added four weeks after posting."></label>
+      <label class="fld">Photo posted on<input type="date" name="photo_on" value="${esc(v.photo_on)}"></label>
+      <label class="fld wide">Photo post on X<input type="url" name="photo_x_url" value="${esc(v.photo_x_url)}" placeholder="https://x.com/BitcoinEkasi/status/…"></label>
+      <label class="fld wide">Photo post on nostr<input type="url" name="photo_nostr_url" value="${esc(v.photo_nostr_url)}" placeholder="https://primal.net/e/…"></label></div>
+      <div class="actions"><button class="btn" type="submit">Save posts</button>${!isNew ? '<button class="btn danger" type="button" id="del" style="margin-left:auto">Delete</button>' : ""}</div>
     </form>`);
   const n = x => x === "" ? null : Number(x);
   bindForm("ps_partner_posts", v, f => ({sponsor_id: v.sponsor_id, video_on: f.video_on, coming_soon: !!f.coming_soon, video_x_url: f.video_x_url,
-    video_nostr_url: f.video_nostr_url, impressions: n(f.impressions), views: n(f.views), note: f.note}),
+    video_nostr_url: f.video_nostr_url, photo_on: f.photo_on, photo_x_url: f.photo_x_url, photo_nostr_url: f.photo_nostr_url, impressions: n(f.impressions), views: n(f.views), note: f.note}),
     "#/sponsor/" + v.sponsor_id, "#/sponsor/" + v.sponsor_id, "Delete this video post? The report goes back to the draft's text.");
 };
 
