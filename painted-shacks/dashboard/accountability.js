@@ -194,11 +194,12 @@
         "<p>" + plural(p.walls, "wall") + ": shack " + p.shacks.map(x => "#" + x).join(", ") + "</p>" +
         (p.last_paid_on ? "<p>Paid " + esc(day(p.last_paid_on)) + (p.renews_on ? " · renews " + esc(day(p.renews_on)) : "") + "</p>" : "");
       const links = [];
-      if (extra && !extra.soon) {
+      // Every partner card says something about the video: posted (with links) or coming soon.
+      if (extra && !extra.soon && (extra.video || extra.x || extra.nostr)) {
         if (extra.video) h += "<p>Video posted " + esc(extra.video) + "</p>";
         if (extra.x) links.push('<a href="' + esc(extra.x) + '" target="_blank" rel="noopener">Watch on X ↗</a>');
         if (extra.nostr) links.push('<a href="' + esc(extra.nostr) + '" target="_blank" rel="noopener">Watch on nostr ↗</a>');
-      } else if (extra && extra.soon) h += "<p>Video coming soon</p>";
+      } else h += "<p>Video coming soon</p>";
       const ph = v && v.photo;
       if (ph && (ph.x || ph.nostr || ph.on)) {
         if (ph.on) h += "<p>Photo posted " + esc(day(ph.on)) + "</p>";
