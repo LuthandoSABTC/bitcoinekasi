@@ -179,7 +179,7 @@
         if (ph.on) h += "<p>Photo posted " + esc(day(ph.on)) + "</p>";
         if (safeUrl(ph.x)) links.push('<a href="' + esc(ph.x) + '" target="_blank" rel="noopener">Photo on X ↗</a>');
         if (safeUrl(ph.nostr)) links.push('<a href="' + esc(ph.nostr) + '" target="_blank" rel="noopener">Photo on nostr ↗</a>');
-      }
+      } else h += "<p>Photo post coming soon</p>";
       if (links.length) h += '<div class="links">' + links.join("") + "</div>";
       return h + "</div>";
     }).join("") || '<p class="empty">Partners show here once their payment is recorded.</p>';
