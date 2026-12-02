@@ -69,7 +69,15 @@
     // Walls: real groups from the app, plus "Payment pending" (the draft's number until typed in admin) and "Under review" (only when typed in admin).
     const extra = [[R.pending_walls, R.pending_note, D.walls[0], true], [R.review_walls, R.review_note, D.walls[1], false]]
       .map(([count, note, dw, useDraft]) => (count == null ? (useDraft ? { ...dw, draft: true } : null) : { ...dw, count, desc: note || dw.desc })).filter(w => w && w.count);
-    const rows = [...a.walls.filter(w => w.count), ...extra];
+    // Walls in "Payment pending" or "Under review" are already counted in one of the app's groups (usually "Up for renewal").
+    // Take them out of those groups so all the rows add up to the real number of walls.
+    const base = a.walls.map(w => ({ ...w }));
+    let move = extra.reduce((t, w) => t + w.count, 0);
+    for (const key of ["renewal", "thanks", "open", "in_kind"]) {
+      const w = base.find(x => x.key === key); if (!w || !move) continue;
+      const take = Math.min(w.count, move); w.count -= take; move -= take;
+    }
+    const rows = [...base.filter(w => w.count), ...extra];
     const max = Math.max(1, ...rows.map(w => w.count));
     const group = (g, title) => '<div class="grp">' + title + "</div>" + rows.filter(w => w.group === g).map(w =>
       '<div class="row"><div class="h"><b>' + esc(w.label) + (w.draft ? " " + DRAFT : "") + '</b><span class="n">' + n(w.count) + '</span></div><div class="bar' +
