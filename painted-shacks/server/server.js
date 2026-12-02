@@ -47,7 +47,7 @@ const T = {
   sponsor_contacts: {
     cols: { sponsor_id: "id!", name: "text!", email: "email", chat: "text", notes: "text" } },
   sponsor_payments: {
-    cols: { sponsor_id: "id!", received_on: "date!", amount_sats: "int!", amount_zar: "num", purpose: "text", renews_on: "date",
+    cols: { sponsor_id: "id!", received_on: "date!", amount_sats: "int!", amount_zar: "num", usd_when_received: "num", purpose: "text", renews_on: "date",
             show_publicly: "bool", proof_url: "url", notes: "text" } },
   // Public report (/dashboard): costs and other money in, and each partner's video post. Everything here is public.
   report_entries: {

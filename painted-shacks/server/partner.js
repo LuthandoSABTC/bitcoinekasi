@@ -73,8 +73,12 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
     const reach = v ? { video_on: v.video_on || null, x: link(v.video_x_url), nostr: link(v.video_nostr_url),
                         photo: { on: v.photo_on || null, x: link(v.photo_x_url), nostr: link(v.photo_nostr_url) }, impressions: v.impressions ?? null,
                         views: v.views ?? null, coming_soon: !!v.coming_soon, note: v.note || null } : null;
+    // This sponsor's own payments: sats first; the dollar value when received only as a note (Luthando, 2 Dec 2026).
+    const payments = db.prepare("select received_on, purpose, amount_sats, usd_when_received, renews_on from sponsor_payments where sponsor_id = ? order by received_on desc")
+      .all(u.sponsor_id).map(p => ({ received_on: p.received_on, purpose: p.purpose === "Painted Shacks" ? "Logo on a shack" : p.purpose, sats: p.amount_sats,
+        usd_when_received: p.usd_when_received ?? null, renews_on: p.renews_on || null }));
     return {
-      sponsor: u.sponsor, link: u.slug, reach, today, total_weeks: ls.total_weeks || 20, start_date: ls.start_date || null, families: rows,
+      sponsor: u.sponsor, link: u.slug, reach, payments, today, total_weeks: ls.total_weeks || 20, start_date: ls.start_date || null, families: rows,
       totals: { families: rows.length, lessons: rows.reduce((t, r) => t + r.lessons_done, 0), inspections: rows.reduce((t, r) => t + r.inspections, 0),
                 passed: rows.reduce((t, r) => t + r.inspections_passed, 0), latest_good: rows.filter(r => r.latest_inspection === "yes").length },
     };

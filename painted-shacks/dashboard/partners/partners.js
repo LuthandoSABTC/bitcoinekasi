@@ -60,6 +60,11 @@
     const t = data.totals;
     $("t-fam").textContent = n(t.families); $("t-les").textContent = n(t.lessons);
     $("t-ins").textContent = n(t.passed) + " of " + n(t.inspections); $("t-now").textContent = n(t.latest_good) + " of " + n(t.families);
+    const P = data.payments || [];
+    $("pay").hidden = !P.length;
+    $("pay-rows").innerHTML = P.map(p => "<p style=\"margin:0 0 6px\"><b>" + (p.sats ? n(p.sats) + " sats" : "In kind") + "</b> · " + esc(p.purpose) + " · received " + esc(day(p.received_on)) +
+      (p.renews_on ? " · renews " + esc(day(p.renews_on)) : "") +
+      (p.usd_when_received != null ? ' <small class="muted">(about $' + n(p.usd_when_received) + " when received)</small>" : "") + "</p>").join("");
     const v = data.reach;
     $("reach").hidden = !v;
     if (v) {

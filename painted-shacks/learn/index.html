@@ -131,7 +131,7 @@ const T = {
     hello: n => n ? `Molo, ${n}` : "Molo!", month: m => `Imali ka-${m}`, earned: "sats ozifumeneyo",
     of_max: (w, m, s) => `${w} kwiiveki ezi-${m} · ukuya kuthi ga kwi-${s} sats`, payday: d => `Ihlawulwa ngoLwesihlanu ${d}`,
     after_cut: d => `Iiveki ozigqibayo emva komhla we-${d} zibalelwa kwinyanga elandelayo.`,
-    buy_data: "📶 Thenga i-data", data_title: "Thenga i-data ye-SateNet", data_how: "Hlawula iBitcoin Ekasi ngee-sats zakho. Ivawutsha nganye ye-SateNet yi-R",
+    buy_data: "📶 Thenga i-data", data_title: "Thenga i-data ye-SateNet", data_how: "Hlawula iBitcoin Ekasi ngee-sats zakho. Ivawutsha nganye ye-SateNet ixabisa ",
     data_pick: "Zingaphi iivawutsha?", data_vouchers: n => n === 1 ? "ivawutsha e-1" : `iivawutsha ezi-${n}`, data_pay: s => `Hlawula ${s} sats`,
     data_open: "Vula i-wallet yam", data_copy: "Kopa idilesi", data_copied: "Ikopiwe", data_scan: "Okanye skena le khowudi nge-wallet yakho:",
     data_steps: (s, shack) => [`Vula i-wallet yakho, ubhale **${s} sats**.`, `Kwinqaku (comment), bhala **${shack}** ukuze sazi ukuba yeyakho.`, "Ivawutsha yakho ye-SateNet ithunyelwa ngumphathi weBitcoin Ekasi emva kokuba intlawulo ifikile."],
@@ -164,7 +164,7 @@ const T = {
     hello: n => n ? `Hello, ${n}` : "Hello!", month: m => `${m} money`, earned: "sats earned",
     of_max: (w, m, s) => `${w} of ${m} weeks · up to ${s} sats`, payday: d => `Paid on Friday ${d}`,
     after_cut: d => `Weeks you finish after ${d} count for next month.`,
-    buy_data: "📶 Buy data", data_title: "Buy SateNet data", data_how: "Pay Bitcoin Ekasi with your sats. Each SateNet voucher is R",
+    buy_data: "📶 Buy data", data_title: "Buy SateNet data", data_how: "Pay Bitcoin Ekasi with your sats. Each SateNet voucher costs ",
     data_pick: "How many vouchers?", data_vouchers: n => n === 1 ? "1 voucher" : `${n} vouchers`, data_pay: s => `Pay ${s} sats`,
     data_open: "Open my wallet", data_copy: "Copy address", data_copied: "Copied", data_scan: "Or scan this code with your wallet:",
     data_steps: (s, shack) => [`Open your wallet and type **${s} sats**.`, `In the note (comment), write **${shack}** so we know it's yours.`, "The Bitcoin Ekasi admin sends your SateNet voucher once the payment arrives."],
@@ -434,9 +434,9 @@ async function buyData(n) {
   try { const q = qrcode(0, "M"); q.addData(uri.toUpperCase()); q.make(); qr = q.createDataURL(6, 2); } catch (e) {}
   const bold = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   render(`<h1>${t("data_title")}</h1>
-    <div class="card"><p style="margin:0 0 12px">${t("data_how")}${shop.voucher_rand} (${sats(shop.voucher_sats)} sats).</p>
+    <div class="card"><p style="margin:0 0 12px">${t("data_how")}${sats(shop.voucher_sats)} sats.</p>
       <h2>${t("data_pick")}</h2>
-      <div class="row" style="flex-wrap:wrap">${[1, 2, 4].map(k => `<a class="btn ${k === n ? "" : "ghost"}" style="flex:1;flex-direction:column;gap:2px;min-width:90px" href="#/data/${k}">${t("data_vouchers", k)}<small>${sats(k * shop.voucher_sats)} sats</small><small>R${k * shop.voucher_rand}</small></a>`).join("")}</div></div>
+      <div class="row" style="flex-wrap:wrap">${[1, 2, 4].map(k => `<a class="btn ${k === n ? "" : "ghost"}" style="flex:1;flex-direction:column;gap:2px;min-width:90px" href="#/data/${k}">${t("data_vouchers", k)}<small>${sats(k * shop.voucher_sats)} sats</small></a>`).join("")}</div></div>
     <div class="card">
       <ol style="margin:0 0 14px;padding-left:22px;display:grid;gap:8px">${t("data_steps", sats(total), shack).map(x => `<li>${bold(x)}</li>`).join("")}</ol>
       <a class="btn" href="${esc(uri)}">⚡ ${t("data_open")} · ${t("data_pay", sats(total))}</a>

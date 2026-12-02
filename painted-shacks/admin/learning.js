@@ -191,14 +191,14 @@
           <label class="fld">Course starts on<input type="date" name="start_date" value="${esc(s.start_date || "")}"><span class="hint">Week 1 opens on this day. Leave empty to open now.</span></label>
           <label class="fld">Practice weeks<input type="number" name="demo_weeks" min="0" max="5" value="${s.demo_weeks ?? 2}"><span class="hint">Anyone can try these first weeks from the owner app's sign-in page ("Try a practice lesson"). Nothing is saved and no sats are earned. 0 turns practice off.</span></label>
           <label class="fld">Buy data: pay to<input type="text" name="data_address" value="${esc(s.data_address || "")}" placeholder="bitcoinekasi@blink.sv"><span class="hint">Owners see a "Buy data" button that opens their wallet to pay this Lightning address for SateNet vouchers. Empty hides the button.</span></label>
-          <label class="fld">One data voucher<input type="number" name="data_voucher_sats" min="1" max="100000" value="${s.data_voucher_sats ?? 500}"><span class="hint">Price in sats. Worth R<input type="number" name="data_voucher_rand" min="0" max="1000" value="${s.data_voucher_rand ?? 5}" style="width:70px;display:inline-block;margin:0 4px"> to the owner.</span></label>
+          <label class="fld">One data voucher<input type="number" name="data_voucher_sats" min="1" max="100000" value="${s.data_voucher_sats ?? 500}"><span class="hint">Price in sats. Owners only see sats.</span></label>
           <label class="check fld wide"><input type="checkbox" name="one_per_week" ${s.one_per_week ? "checked" : ""}> One new lesson a week (the next lesson opens on the Monday after finishing one)</label>
         </div>
         <div class="actions"><button class="btn" type="submit">Save</button></div></form>
       <div class="card"><h2>Owner app</h2><p class="muted" style="margin:0">Owners open <a href="/learn/" target="_blank" rel="noopener">${esc(appUrl())}</a> on their phone and sign in with their shack number (or phone number) and a PIN. Make a PIN on the owner's page.</p></div>`;
     $("#ls").addEventListener("submit", async e => {
       e.preventDefault(); const f = new FormData(e.target);
-      try { await call("PATCH", "/api/learn-admin/settings", {questions_shown: Number(f.get("questions_shown")), pass_correct: Number(f.get("pass_correct")), total_weeks: Number(f.get("total_weeks")), one_per_week: !!f.get("one_per_week"), demo_weeks: Number(f.get("demo_weeks")), start_date: f.get("start_date") || null, data_address: f.get("data_address") || "", data_voucher_sats: Number(f.get("data_voucher_sats")), data_voucher_rand: Number(f.get("data_voucher_rand"))}); toast("Saved"); }
+      try { await call("PATCH", "/api/learn-admin/settings", {questions_shown: Number(f.get("questions_shown")), pass_correct: Number(f.get("pass_correct")), total_weeks: Number(f.get("total_weeks")), one_per_week: !!f.get("one_per_week"), demo_weeks: Number(f.get("demo_weeks")), start_date: f.get("start_date") || null, data_address: f.get("data_address") || "", data_voucher_sats: Number(f.get("data_voucher_sats"))}); toast("Saved"); }
       catch (err) { toast(friendlyError(err), true); }
     });
   }

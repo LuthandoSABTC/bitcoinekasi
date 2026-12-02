@@ -626,6 +626,7 @@ pages.payment = (id, params) => {
       <label class="fld">Received on<input type="date" name="received_on" required value="${esc(p.received_on)}"></label>
       <label class="fld">Renews on<input type="date" name="renews_on" value="${esc(p.renews_on)}"></label>
       <label class="fld">Amount in sats<input type="number" name="amount_sats" min="0" step="1" required value="${esc(p.amount_sats)}"></label>
+      <label class="fld">Dollar value when received (optional)<input type="number" name="usd_when_received" min="0" step="0.01" value="${esc(p.usd_when_received)}"><span class="hint">Only a note on this partner's private page. Everywhere else shows sats.</span></label>
       <label class="fld wide">For<input type="text" name="purpose" value="${esc(p.purpose)}"></label>
       <label class="check fld wide"><input type="checkbox" name="show_publicly" ${p.show_publicly ? "checked" : ""}> Show on the public dashboard</label>
       <label class="fld wide">Proof link (public)<input type="url" name="proof_url" value="${esc(p.proof_url)}" placeholder="https://"><span class="hint">A link anyone can open to check this payment, like the transaction or invoice. Shown on the public report.</span></label>
@@ -633,7 +634,7 @@ pages.payment = (id, params) => {
       <div class="actions"><button class="btn" type="submit">Save payment</button>${!isNew ? '<button class="btn danger" type="button" id="del" style="margin-left:auto">Delete</button>' : ""}</div>
     </form>`);
   bindForm("ps_sponsor_payments", p, f => ({sponsor_id: f.sponsor_id, received_on: f.received_on, renews_on: f.renews_on, amount_sats: Number(f.amount_sats),
-    purpose: f.purpose, show_publicly: !!f.show_publicly, proof_url: f.proof_url, notes: f.notes}),
+    usd_when_received: f.usd_when_received === "" ? null : Number(f.usd_when_received), purpose: f.purpose, show_publicly: !!f.show_publicly, proof_url: f.proof_url, notes: f.notes}),
     () => "#/funding", "#/funding", "Delete this payment record?");
 };
 

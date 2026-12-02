@@ -339,11 +339,11 @@ function init(ctx) {
   }
 
   function fundingCsv() {
-    const ins = db.prepare(`select p.received_on d, sp.name who, p.purpose what, p.amount_sats sats, p.amount_zar zar from sponsor_payments p
-                            join sponsors sp on sp.id = p.sponsor_id`).all().map(r => ({ d: r.d, kind: "Sponsor money in", who: r.who, what: r.what || "", in: r.sats, out: 0, fee: 0, zar: r.zar }));
+    const ins = db.prepare(`select p.received_on d, sp.name who, p.purpose what, p.amount_sats sats from sponsor_payments p
+                            join sponsors sp on sp.id = p.sponsor_id`).all().map(r => ({ d: r.d, kind: "Sponsor money in", who: r.who, what: r.what || "", in: r.sats, out: 0, fee: 0 }));
     const outs = db.prepare(`select substr(paid_at,1,10) d, count(*) n, sum(amount_sats) sats, sum(coalesce(fee_sats,0)) fees, period from payouts
                              where status = 'paid' group by d, period`).all()
-      .map(r => ({ d: r.d, kind: "Paid to owners", who: `${r.n} owner${r.n === 1 ? "" : "s"}`, what: r.period ? monthName(r.period) : "Single payments", in: 0, out: r.sats, fee: r.fees, zar: null }));
+      .map(r => ({ d: r.d, kind: "Paid to owners", who: `${r.n} owner${r.n === 1 ? "" : "s"}`, what: r.period ? monthName(r.period) : "Single payments", in: 0, out: r.sats, fee: r.fees }));
     let bal = 0;
     const all = [...ins, ...outs].sort((a, b) => a.d.localeCompare(b.d) || (b.in - a.in));
     return csv(["Date", "Type", "From / to", "For", "In (sats)", "Out (sats)", "Fees (sats)", "Balance (sats)"],

@@ -261,7 +261,7 @@ function init(ctx) {
   // Where owners pay for SateNet data vouchers, or null when the admin switched it off.
   function dataShop() {
     const s = settings();
-    return s.data_address ? { address: s.data_address, voucher_sats: s.data_voucher_sats, voucher_rand: s.data_voucher_rand } : null;
+    return s.data_address ? { address: s.data_address, voucher_sats: s.data_voucher_sats } : null;
   }
   function myPeriod(ownerId) {
     const s = pay.settings(), period = payPeriodFor(saToday());

@@ -519,7 +519,7 @@ function open(file) {
     const casa = db.prepare("select id from sponsors where lower(trim(name)) = 'casa'").get();
     if (!casa || db.prepare("select 1 from sponsor_payments where sponsor_id = ?").get(casa.id)) return;
     db.prepare(`insert into sponsor_payments(id, sponsor_id, received_on, amount_sats, purpose, renews_on, notes) values (?, ?, '2026-11-18', 0, ?, '2027-11-18', ?)`)
-      .run(require("node:crypto").randomUUID(), casa.id, "Casa Premium security plan, worth $2,100 a year",
+      .run(require("node:crypto").randomUUID(), casa.id, "Casa Premium security plan (in kind)",
         "Given as a service, not sats: 5-key vault, onboarding hardware package, priority video support, shared accounts, video verification, Guardian Mode, Advisory Team. Dates set from the video post (18 Nov 2026); check them.");
   });
   // 2026-12-02 (Luthando): Aqua's video link pointed to a January 2024 post. This year's is the 15 July 2026 one.
@@ -543,9 +543,19 @@ function open(file) {
     for (const [name, key] of [["Aqua & JAN3", "aqua&jan3"], ["Einundzwanzig", "einundzwanzig"], ["SeedSigner", "seedsigner"],
                                ["BTC Map", "btcmap"], ["Bitcoin for Fairness", "bitcoinforfairness"]]) rename.run(name, key);
     db.prepare("update report_entries set what = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') where lower(what) like '%commission%'")
-      .run("Partnership commission (30% of Fedi's $2,000)");
+      .run("Partnership commission (30% of Fedi's sponsorship)");
     // Sparrow paid $180 on 2 Dec 2026: a paid partner now. The payment itself (sats received) is typed in admin.
     db.prepare("update sponsors set payment_status = 'paying', website = coalesce(nullif(trim(website), ''), 'https://sparrowwallet.com/') where lower(trim(name)) = 'sparrow'").run();
+  });
+  // 2026-12-02 (Luthando): sats everywhere. No fiat on public pages; a partner may see the dollar value of their own payment
+  // when it was received, as a small note on their private page only (usd_when_received, optional).
+  if (!db.prepare("select 1 from pragma_table_info('sponsor_payments') where name = 'usd_when_received'").get())
+    db.exec("alter table sponsor_payments add column usd_when_received real");
+  fixOnce("2026-12-02-sats-only-text", () => {
+    db.prepare("update sponsor_payments set purpose = 'Casa Premium security plan (in kind)' where purpose like 'Casa Premium security plan%'").run();
+    db.prepare("update sponsor_payments set usd_when_received = 2100 where purpose = 'Casa Premium security plan (in kind)' and usd_when_received is null").run();
+    db.prepare("update report_entries set what = 'Partnership commission (30% of Fedi''s sponsorship)' where what like 'Partnership commission (30% of Fedi%'").run();
+    db.prepare("update sponsor_payments set usd_when_received = 180 where usd_when_received is null and sponsor_id in (select id from sponsors where lower(trim(name)) = 'sparrow') and received_on >= '2026-12-01'").run();
   });
   // 2026-12-02 (Luthando): Casper and Mural are graffiti Bitcoin Ekasi paid an artist to paint, so they are Bitcoin Ekasi walls, not thank-you walls.
   fixOnce("2026-12-02-casper-mural-ekasi", () => {
