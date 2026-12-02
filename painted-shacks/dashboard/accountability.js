@@ -195,7 +195,7 @@
         (p.last_paid_on ? "<p>Paid " + esc(day(p.last_paid_on)) + (p.renews_on ? " · renews " + esc(day(p.renews_on)) : "") + "</p>" : "");
       const links = [];
       if (extra && !extra.soon) {
-        if (extra.video) h += "<p>Video posted " + esc(extra.video) + (extra.real ? "" : " " + DRAFT) + "</p>";
+        if (extra.video) h += "<p>Video posted " + esc(extra.video) + "</p>";
         if (extra.x) links.push('<a href="' + esc(extra.x) + '" target="_blank" rel="noopener">Watch on X ↗</a>');
         if (extra.nostr) links.push('<a href="' + esc(extra.nostr) + '" target="_blank" rel="noopener">Watch on nostr ↗</a>');
       } else if (extra && extra.soon) h += "<p>Video coming soon</p>";
