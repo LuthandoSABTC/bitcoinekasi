@@ -146,7 +146,7 @@ function init({ db, pay, learn, send, Bad }) {
       { key: "in_kind", group: "support", label: "In-kind partner", desc: "The partner gives services or products instead of sats." },
       { key: "ekasi", group: "support", label: "Bitcoin Ekasi wall", desc: "Bitcoin Ekasi's own logo." },
       { key: "renewal", group: "not", label: "Up for renewal", desc: "A partner in an earlier year, not renewed yet." },
-      { key: "thanks", group: "not", label: "Thank-you wall", desc: "Painted by the team to thank a project. No charge." },
+      { key: "thanks", group: "not", label: "Thank-you and other logos", desc: "Thank-you walls and other Bitcoin projects shown on family homes. They pay nothing." },
       { key: "open", group: "not", label: "Open for a new partner", desc: "Will be repainted for the next partner." },
     ];
     const wallKind = s => {

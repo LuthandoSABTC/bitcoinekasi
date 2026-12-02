@@ -61,7 +61,7 @@
 
     // Top numbers
     $("s-walls").textContent = n(walls);
-    $("s-partners-k").textContent = "Partners in " + y; $("s-partners").textContent = n(partners);
+    $("s-partners-k").textContent = "Paid partners in " + y; $("s-partners").textContent = n(partners);
     const paidReal = M.paid_to_families_sats > 0 || R.has_entries;
     $("s-paid-k").innerHTML = "Paid to families in " + y + (paidReal ? "" : " " + SAMPLE);
     $("s-paid").innerHTML = esc(paidReal ? short(M.paid_to_families_sats) : short(D.paidToFamilies)) + " <small>sats</small>";
