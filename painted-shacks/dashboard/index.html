@@ -98,6 +98,14 @@ td .tag{margin-left:4px}td.proof{color:var(--ink2);white-space:nowrap}
 ul.plain{padding-left:20px;margin:8px 0 0}ul.plain li,#how ol li{margin:6px 0}
 .reach{display:flex;gap:18px;margin-top:8px}.reach b{display:block;font:400 22px var(--serif);color:var(--ink)}.reach span{font-size:12px;color:var(--ink2)}
 html.embed .top{display:none}
+/* Header photo: small file for phones, bigger one for wide screens; a dark shade keeps the white text readable */
+.cover{position:relative;overflow:hidden;border-radius:14px;margin:18px 0 22px;min-height:clamp(240px,42vw,340px);display:flex;flex-direction:column;justify-content:flex-end;padding:22px 22px 20px;background:#13325b url(/dashboard/cover-800.jpg) 60% 60%/cover no-repeat;color:#fff}
+@media (min-width:700px){.cover{background-image:url(/dashboard/cover-1280.jpg)}}
+.cover::before{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(6,12,22,.72) 0%,rgba(6,12,22,.3) 40%,rgba(6,12,22,0) 65%),linear-gradient(to right,rgba(6,12,22,.35),rgba(6,12,22,0) 55%)}
+.cover>*{position:relative}
+.cover h1{color:#fff;margin:0 0 8px;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.cover .lead{color:#eef2f7;margin:0;max-width:46ch;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.cover .lead a{color:#fff}
 @media (max-width:640px){.two{grid-template-columns:1fr}.stat .v{font-size:34px}}
 </style>
 </head>
@@ -105,8 +113,10 @@ html.embed .top{display:none}
 <div class="wrap" id="app" aria-busy="true">
   <div class="top"><span class="brandmark"><a class="logo" href="https://bitcoinekasi.com" target="_blank" rel="noopener" aria-label="Bitcoin Ekasi website"><img src="/dashboard/ekasi-sign.png" alt="Bitcoin Ekasi" width="56" height="56"></a><span id="kicker">Bitcoin Ekasi · JCC Camp, Mossel Bay</span></span>
     <span style="display:flex;gap:10px;align-items:center"><a href="live.html">Live view →</a><button id="theme" type="button" aria-label="Switch light or dark">◐</button></span></div>
-  <h1>Painted Shacks Accountability</h1>
-  <p class="lead" id="lead">Loading the latest numbers…</p>
+  <header class="cover">
+    <h1>Painted Shacks Accountability</h1>
+    <p class="lead" id="lead">Loading the latest numbers…</p>
+  </header>
   <div class="draft" id="draftnote"><b>Draft for the team.</b> Walls, partners and money received come live from the Painted Shacks apps. Parts marked <span class="tag">SAMPLE</span> still use the made-up numbers from the draft, to show how the page will look, until the apps have that information. Parts marked <span class="tag grey">DRAFT 25 NOV</span> are copied from the draft and are not in the apps yet.</div>
 
   <div class="stats">

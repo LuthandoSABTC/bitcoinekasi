@@ -48,6 +48,16 @@ nav.main a.on::before{content:"> "}
 .sample{color:var(--orange)}
 /* hero */
 .hero{border-bottom:1px dashed var(--line)}
+/* Header photo behind the title (small file on phones); dark shade keeps text readable */
+.hero .cover{position:relative;overflow:hidden;padding:20px;border:2px solid var(--ink);background:#1a1a1a url(cover-800.jpg) 60% 60%/cover no-repeat;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;min-height:280px}
+@media (min-width:900px){.hero .cover{background-image:url(cover-1280.jpg)}}
+.hero .cover::before{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.75) 0%,rgba(0,0,0,.3) 45%,rgba(0,0,0,.1) 100%),linear-gradient(to right,rgba(0,0,0,.35),rgba(0,0,0,0) 60%)}
+.hero .cover>*{position:relative}
+.hero .cover .cap{color:#e6e6e6}
+.hero .cover h1{color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.6)}
+.hero .cover .lead{color:#f2f2f2}
+.hero .cover .bracket{color:#fff}
+.hero .cover .bracket .fill i{background:repeating-linear-gradient(90deg,#fff 0 8px,transparent 8px 10px)}
 .hero .in{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px;padding-block:28px 36px;border-top:2px solid var(--ink);margin-top:-1px}
 h1{font:700 clamp(40px,7vw,64px)/1 var(--px);margin:6px 0 16px;letter-spacing:.01em;text-shadow:2px 2px 0 var(--line)}
 .lead{font-size:16px;margin:0 0 14px;max-width:46ch}
@@ -176,7 +186,7 @@ html.embed .top,html.embed .sub{display:none}
 <main id="app" aria-busy="true">
 <section class="hero" id="stats">
   <div class="in">
-    <div>
+    <div class="cover">
       <div class="cap">bitcoinekasi.com/painted-shacks · <span id="clock">live</span></div>
       <h1 id="h-title">Painted Shacks</h1>
       <p class="lead" id="h-lead">Loading the latest numbers…</p>
