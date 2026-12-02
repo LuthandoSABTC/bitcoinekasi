@@ -69,20 +69,35 @@
     // Walls: real groups from the app, plus "Payment pending" and "Under review" (each only when typed in admin).
     const extra = [[R.pending_walls, R.pending_note, D.walls[0], false], [R.review_walls, R.review_note, D.walls[1], false]]
       .map(([count, note, dw, useDraft]) => (count == null ? (useDraft ? { ...dw, draft: true } : null) : { ...dw, count, desc: note || dw.desc })).filter(w => w && w.count);
-    // Walls in "Payment pending" or "Under review" are already counted in one of the app's groups (usually "Up for renewal").
+    // Logo groups, the same as the live view's "Logos on the walls" (Luthando, 2 Dec 2026): paid partners, thank-you walls,
+    // Bitcoin Ekasi, and every other logo. Each row shows how many walls and the logos as chips.
+    const THANKS = /^(adopting bitcoin|bitrefill|live from bitcoin beach|machankura|bitcoin beach)$/i;
+    const EKASI = /^(casper|caspei|mural)$/i; // graffiti Bitcoin Ekasi paid an artist to paint
+    const kindOf = s => (D.paidNames.some(r => r.test(s.name.trim())) || s.kind === "paid" ? "paid" : s.kind === "ekasi" || EKASI.test(s.name.trim()) ? "ekasi" : THANKS.test(s.name.trim()) ? "thanks" : "other");
+    const GROUPS = [["paid", "Paid partners", "They pay in sats for their logo. This money pays the families."],
+      ["thanks", "Thank-you walls", "Painted by the team to thank a project."],
+      ["ekasi", "Bitcoin Ekasi", "Our own logo, and graffiti we paid an artist to paint."],
+      ["other", "Other logos on the walls", "Bitcoin projects and communities we are proud to show on family homes."]];
+    const sp = d.sponsors || [];
+    const base = GROUPS.map(([key, label, desc]) => { const list = sp.filter(s => kindOf(s) === key);
+      return { key, label, desc, list, count: list.reduce((t, s) => t + s.walls, 0) }; });
+    const open = (a.walls.find(w => w.key === "open") || {}).count || 0;
+    if (open) base.push({ key: "open", label: "Open for a new partner", desc: "Will be repainted for the next partner.", list: [], count: open });
+    // Walls in "Payment pending" or "Under review" are already counted in a group above (usually "Other logos").
     // Take them out of those groups so all the rows add up to the real number of walls.
-    const base = a.walls.map(w => ({ ...w }));
     let move = extra.reduce((t, w) => t + w.count, 0);
-    for (const key of ["renewal", "thanks", "open", "in_kind"]) {
+    for (const key of ["other", "thanks", "open"]) {
       const w = base.find(x => x.key === key); if (!w || !move) continue;
       const take = Math.min(w.count, move); w.count -= take; move -= take;
     }
     const rows = [...base.filter(w => w.count), ...extra];
     const max = Math.max(1, ...rows.map(w => w.count));
-    const group = (g, title) => '<div class="grp">' + title + "</div>" + rows.filter(w => w.group === g).map(w =>
+    const chip = s => { const u = safeUrl(s.website) || (/^casa$/i.test(s.name.trim()) ? "https://casa.io/" : null), label = esc(s.name) + (s.walls > 1 ? " <small>×" + s.walls + "</small>" : "");
+      return u ? '<a class="chip" href="' + esc(u) + '" target="_blank" rel="noopener">' + label + " ↗</a>" : '<span class="chip">' + label + "</span>"; };
+    $("wallcard").innerHTML = rows.map(w =>
       '<div class="row"><div class="h"><b>' + esc(w.label) + (w.draft ? " " + DRAFT : "") + '</b><span class="n">' + n(w.count) + '</span></div><div class="bar' +
-      (g === "not" ? " muted" : "") + '"><i style="width:' + Math.round(w.count / max * 100) + '%"></i></div><p>' + esc(w.desc) + "</p></div>").join("");
-    $("wallcard").innerHTML = group("support", "Supporting the program in " + y) + '<div style="height:12px"></div>' + group("not", "Not sponsored in " + y);
+      (w.key === "paid" ? "" : " muted") + '"><i style="width:' + Math.round(w.count / max * 100) + '%"></i></div><p>' + esc(w.desc) + "</p>" +
+      (w.list && w.list.length ? '<div class="chips">' + w.list.map(chip).join("") + "</div>" : "") + "</div>").join("");
 
     // Terms
     const bonus = pr.data_bonus_sats || 0;
