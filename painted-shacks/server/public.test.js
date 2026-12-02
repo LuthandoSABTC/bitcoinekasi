@@ -149,8 +149,8 @@ test("public report: admins type costs, agreements, wall statuses and video post
   assert.equal(R.agreements_signed, null, "nothing typed yet: the page keeps the draft");
   assert.equal(R.carried_over_sats, null);
   assert.equal(R.has_entries, false);
-  assert.equal(R.questions.length, 6, "the draft's questions to start with");
-  assert.equal(R.show_draft_note, true);
+  assert.equal(R.questions.length, 0, "the draft's questions came off (2 Dec 2026)");
+  assert.equal(R.show_draft_note, false, "the draft note came off (2 Dec 2026)");
 
   assert.equal((await call("PUT", "/api/report-settings", { agreements_signed: -1 })).status, 400);
   assert.equal((await call("PUT", "/api/report-settings", { agreement_url: "javascript:alert(1)" })).status, 400);

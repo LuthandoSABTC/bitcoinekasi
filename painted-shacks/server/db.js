@@ -536,6 +536,17 @@ function open(file) {
   // 2026-12-02 (Luthando): partners are promised a photo post as well as a video post. Links shown on the report.
   if (!db.prepare("select 1 from pragma_table_info('partner_posts') where name = 'photo_x_url'").get())
     db.exec("alter table partner_posts add column photo_on text; alter table partner_posts add column photo_x_url text; alter table partner_posts add column photo_nostr_url text;");
+  // 2026-12-02 (Luthando, reviewer's points): draft questions and draft note off; spellings; commission line without a name; Sparrow paid.
+  fixOnce("2026-12-02-review-5-points", () => {
+    db.prepare("update report_settings set questions = null, show_draft_note = 0 where id = 1").run();
+    const rename = db.prepare("update sponsors set name = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') where lower(replace(name, ' ', '')) = ?");
+    for (const [name, key] of [["Aqua & JAN3", "aqua&jan3"], ["Einundzwanzig", "einundzwanzig"], ["SeedSigner", "seedsigner"],
+                               ["BTC Map", "btcmap"], ["Bitcoin for Fairness", "bitcoinforfairness"]]) rename.run(name, key);
+    db.prepare("update report_entries set what = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') where lower(what) like '%commission%'")
+      .run("Partnership commission (30% of Fedi's $2,000)");
+    // Sparrow paid $180 on 2 Dec 2026: a paid partner now. The payment itself (sats received) is typed in admin.
+    db.prepare("update sponsors set payment_status = 'paying', website = coalesce(nullif(trim(website), ''), 'https://sparrowwallet.com/') where lower(trim(name)) = 'sparrow'").run();
+  });
   // 2026-12-02 (Luthando): Casper and Mural are graffiti Bitcoin Ekasi paid an artist to paint, so they are Bitcoin Ekasi walls, not thank-you walls.
   fixOnce("2026-12-02-casper-mural-ekasi", () => {
     db.prepare("update sponsors set kind = 'bitcoin_ekasi' where lower(trim(name)) in ('casper', 'caspei', 'mural')").run();

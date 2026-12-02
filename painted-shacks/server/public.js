@@ -16,6 +16,8 @@ const saDay = iso => new Date(Date.parse(iso) + SA).toISOString().slice(0, 10);
 const saHour = iso => new Date(Date.parse(iso) + SA).getUTCHours();
 const weekStart = d => addDays(d, -((new Date(d + "T00:00:00Z").getUTCDay() + 6) % 7));
 const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : null);
+// A Google Doc link typed as an edit link is shown as a view link, so readers never land in the editor.
+const viewOnly = u => (u && /^https:\/\/docs\.google\.com\/document\/d\/[\w-]+\/edit/i.test(u) ? u.replace(/\/edit.*$/i, "/view") : u);
 // A website typed without https:// (e.g. "casa.io") still becomes a link.
 const webLink = u => {
   if (typeof u !== "string") return null;
@@ -241,7 +243,7 @@ function init({ db, pay, learn, send, Bad }) {
       inspections,
       // Report settings and lines typed in the admin app. null = not typed yet, so the page keeps the draft's text.
       report: {
-        agreements_signed: rs.agreements_signed, agreement_url: webLink(rs.agreement_url), carried_over_sats: rs.carried_over_sats,
+        agreements_signed: rs.agreements_signed, agreement_url: viewOnly(webLink(rs.agreement_url)), carried_over_sats: rs.carried_over_sats,
         pending_walls: rs.pending_walls, pending_note: rs.pending_note, review_walls: rs.review_walls, review_note: rs.review_note,
         questions: rs.questions, show_draft_note: rs.show_draft_note,
         entries: entries.map(r => ({ date: r.entry_date, direction: r.direction, category: r.category, what: r.what, sats: r.amount_sats, proof: webLink(r.proof_url) })),
