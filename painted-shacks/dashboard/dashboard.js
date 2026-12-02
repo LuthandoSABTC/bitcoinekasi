@@ -301,7 +301,7 @@
     const GROUPS = [["paid", "Paid partners", "They pay in sats for their logo. This money pays the families."],
       ["thanks", "Thank-you walls", "Painted by the team to thank a project. Not sponsors, and they pay nothing."],
       ["ekasi", "Bitcoin Ekasi", "Our own logo."],
-      ["other", "Other logos on the walls", "Bitcoin projects and communities shown on family homes. Not sponsors."]];
+      ["other", "Other logos on the walls", "Bitcoin projects and communities shown on family homes."]];
     const chip = s => { const u = safeUrl(s.website), label = esc(s.name) + (s.walls > 1 ? " <small>×" + s.walls + "</small>" : "");
       return u ? '<a class="spl chip-l" href="' + esc(u) + '" target="_blank" rel="noopener">' + label + " ↗</a>" : "<span>" + label + "</span>"; };
     $("sponsors").innerHTML = GROUPS.map(([k, title, desc]) => { const list = d.sponsors.filter(s => kind(s) === k);
