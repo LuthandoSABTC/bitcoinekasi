@@ -565,6 +565,10 @@ function open(file) {
     const ids = db.prepare("select i.id from inspections i join shacks s on s.id = i.shack_id where s.shack_no = 1 and i.inspected_on = '2026-11-24'").all().map(r => r.id);
     for (const id of ids) { db.prepare("delete from inspection_photos where inspection_id = ?").run(id); db.prepare("delete from inspections where id = ?").run(id); }
   });
+  // 2026-12-02 (Luthando): no payment is pending (the one that was, Sparrow, has paid). Clear the "Payment pending" row.
+  fixOnce("2026-12-02-no-payment-pending", () => {
+    db.prepare("update report_settings set pending_walls = 0, pending_note = null").run();
+  });
   // 2026-12-02 (Luthando): Casper and Mural are graffiti Bitcoin Ekasi paid an artist to paint, so they are Bitcoin Ekasi walls, not thank-you walls.
   fixOnce("2026-12-02-casper-mural-ekasi", () => {
     db.prepare("update sponsors set kind = 'bitcoin_ekasi' where lower(trim(name)) in ('casper', 'caspei', 'mural')").run();
