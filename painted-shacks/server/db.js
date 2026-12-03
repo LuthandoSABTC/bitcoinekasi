@@ -516,6 +516,12 @@ function open(file) {
     if (abc) db.prepare(`update shacks set sponsor_id = ?, status = 'to_replace', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
                          where shack_no = 30 and sponsor_id is null and status = 'free_wall'`).run(abc.id);
   });
+  // 2026-12-03 (Luthando): fuller reach numbers for each partner's post (from X analytics) and the partner's storytelling series.
+  // Only that paid partner sees them (partner.js). story: one post per line, "Title | date or 'coming soon' | link".
+  if (!db.prepare("select 1 from pragma_table_info('partner_posts') where name = 'story'").get())
+    db.exec(["engagements", "likes", "reposts", "replies", "bookmarks", "profile_visits", "new_followers"].map(c => `alter table partner_posts add column ${c} integer;`).join(" ") +
+      " alter table partner_posts add column engagement_rate real; alter table partner_posts add column view_rate real;" +
+      " alter table partner_posts add column reach_context text; alter table partner_posts add column story text;");
   // 2026-12-03 (Luthando): Aqua & JAN3's partner report (X analytics, 9 Jul - 5 Aug 2026) for their announcement post of 15 Jul 2026.
   fixOnce("2026-12-03-aqua-report", () => {
     const sp = db.prepare("select id from sponsors where lower(name) like 'aqua%' order by name limit 1").get();
@@ -562,12 +568,6 @@ function open(file) {
   // 2026-12-02 (Luthando): partners are promised a photo post as well as a video post. Links shown on the report.
   if (!db.prepare("select 1 from pragma_table_info('partner_posts') where name = 'photo_x_url'").get())
     db.exec("alter table partner_posts add column photo_on text; alter table partner_posts add column photo_x_url text; alter table partner_posts add column photo_nostr_url text;");
-  // 2026-12-03 (Luthando): fuller reach numbers for each partner's post (from X analytics) and the partner's storytelling series.
-  // Only that paid partner sees them (partner.js). story: one post per line, "Title | date or 'coming soon' | link".
-  if (!db.prepare("select 1 from pragma_table_info('partner_posts') where name = 'story'").get())
-    db.exec(["engagements", "likes", "reposts", "replies", "bookmarks", "profile_visits", "new_followers"].map(c => `alter table partner_posts add column ${c} integer;`).join(" ") +
-      " alter table partner_posts add column engagement_rate real; alter table partner_posts add column view_rate real;" +
-      " alter table partner_posts add column reach_context text; alter table partner_posts add column story text;");
   // 2026-12-02 (Luthando, reviewer's points): draft questions and draft note off; spellings; commission line without a name; Sparrow paid.
   fixOnce("2026-12-02-review-5-points", () => {
     db.prepare("update report_settings set questions = null, show_draft_note = 0 where id = 1").run();
