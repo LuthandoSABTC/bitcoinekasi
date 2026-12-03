@@ -510,6 +510,12 @@ function open(file) {
     db.prepare(`update shacks set status = 'to_replace', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
                 where status = 'painted' and sponsor_id in (select id from sponsors where lower(trim(name)) = 'voltage')`).run();
   });
+  // 2026-12-03 (Luthando): show the ABC logo the same way as Voltage: still on the wall, which is open for a new partner ("To replace").
+  fixOnce("2026-12-03-abc-wall-to-replace", () => {
+    const abc = db.prepare("select id from sponsors where lower(trim(name)) in ('africa bitcoin conference', 'abc') order by name limit 1").get();
+    if (abc) db.prepare(`update shacks set sponsor_id = ?, status = 'to_replace', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+                         where shack_no = 30 and sponsor_id is null and status = 'free_wall'`).run(abc.id);
+  });
   // 2026-12-02 (Luthando): Casa's website, when admin has none yet.
   fixOnce("2026-12-02-casa-website", () => {
     db.prepare("update sponsors set website = 'https://casa.io/' where lower(trim(name)) = 'casa' and (website is null or trim(website) = '')").run();
