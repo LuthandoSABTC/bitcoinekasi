@@ -664,6 +664,12 @@ function open(file) {
     const no = db.prepare("select coalesce(max(shack_no), 0) + 1 n from shacks").get().n;
     db.prepare("insert into shacks(id, shack_no, sponsor_id, status) values (?, ?, ?, 'painted')").run(require("node:crypto").randomUUID(), no, sp.id);
   });
+  // 2026-12-03 (Luthando): the Blink wall is in Asazani (section B). Uses the same spelling as the other Asazani walls in admin.
+  fixOnce("2026-12-03-blink-asazani", () => {
+    const name = (db.prepare("select area from shacks where lower(area) like '%asazani%' group by area order by count(*) desc limit 1").get() || { area: "Asazani" }).area;
+    db.prepare(`update shacks set area = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+                where (area is null or trim(area) = '') and sponsor_id in (select id from sponsors where lower(trim(name)) = 'blink')`).run(name);
+  });
   // 2026-12-03 (Luthando): the wall photos from the team's Drive folder, one per logo, shrunk and shipped in wall-photos/
   // (photos.json says which logo each is). Each goes to the first wall with that logo that has no public photo yet.
   // Remembered per photo, so one an admin removes or replaces never comes back; one whose logo isn't in the data yet waits.
