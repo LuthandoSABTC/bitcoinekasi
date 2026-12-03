@@ -654,6 +654,16 @@ function open(file) {
       db.exec("commit");
     } catch (e) { db.exec("rollback"); throw e; } finally { db.exec("pragma foreign_keys = on"); }
   }
+  // 2026-12-03 (Luthando): the Blink logo is painted on a wall too, so it becomes wall 42 (next free number), with its Drive photo below.
+  // No owner yet (add one in admin). Waits until the walls are in the app, so a new empty install doesn't get it as wall 1.
+  if (db.prepare("select count(*) n from shacks").get().n) fixOnce("2026-12-03-blink-wall", () => {
+    let sp = db.prepare("select id from sponsors where lower(trim(name)) = 'blink'").get();
+    if (!sp) { sp = { id: require("node:crypto").randomUUID() };
+      db.prepare("insert into sponsors(id, name, website, kind) values (?, 'Blink', 'https://www.blink.sv/', 'for_profit')").run(sp.id); }
+    if (db.prepare("select 1 from shacks where sponsor_id = ?").get(sp.id)) return;
+    const no = db.prepare("select coalesce(max(shack_no), 0) + 1 n from shacks").get().n;
+    db.prepare("insert into shacks(id, shack_no, sponsor_id, status) values (?, ?, ?, 'painted')").run(require("node:crypto").randomUUID(), no, sp.id);
+  });
   // 2026-12-03 (Luthando): the wall photos from the team's Drive folder, one per logo, shrunk and shipped in wall-photos/
   // (photos.json says which logo each is). Each goes to the first wall with that logo that has no public photo yet.
   // Remembered per photo, so one an admin removes or replaces never comes back; one whose logo isn't in the data yet waits.
