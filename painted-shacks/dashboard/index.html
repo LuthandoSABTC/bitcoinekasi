@@ -56,6 +56,11 @@ section{padding:40px 0 0}
 .bar i{display:block;height:100%;background:var(--bar);border-radius:3px}
 .bar.muted i{background:var(--ink2);opacity:.6}
 #wallcard .row:first-child{border-top:0;padding-top:0}
+.wallphotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.wallphotos figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.wallphotos img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--barbg)}
+.wallphotos figcaption{padding:8px 12px;font-size:14px}
+.wallphotos .placeholder{grid-column:1/-1}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .chip{display:inline-block;font-size:13px;padding:4px 10px;border:1px solid var(--line);border-radius:99px;background:var(--brand-soft);color:var(--ink);text-decoration:none}
 a.chip:hover{border-color:var(--brand)}
@@ -216,7 +221,8 @@ html.embed .top{display:none}
 
   <section id="photos">
     <h2>Photos</h2>
-    <div class="card placeholder">Wall photos will appear here once each family has agreed to share them.</div>
+    <p class="desc">The painted logo walls in JCC Camp, each named by the logo on the wall.</p>
+    <div class="wallphotos" id="wallphotos"><div class="card placeholder">Wall photos will appear here soon.</div></div>
   </section>
 
   <section id="how">
@@ -227,7 +233,7 @@ html.embed .top{display:none}
       <li><b>Money out:</b> the monthly Lightning payouts to families, sent from the admin app.</li>
       <li><b>Learning:</b> lessons and quizzes finished in the owner app.</li>
       <li><b>Typed in the admin app</b> (Public report page): costs and donations, money left over from last year, signed agreements, proof links, partner video posts and reach, and walls waiting on payment or under review. Until a part is filled in, the draft's text stays and is marked.</li>
-      <li><b>Not in the apps yet:</b> wall photos.</li></ul></div>
+      <li><b>Wall photos:</b> chosen for each shack in the admin app.</li></ul></div>
     <div class="card" style="margin-top:12px" id="q-card"><h3>Questions to settle before it goes public</h3><ol id="q-list"></ol></div>
   </section>
 

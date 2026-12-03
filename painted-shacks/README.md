@@ -20,6 +20,7 @@ phone / laptop ──HTTPS──> Caddy (web server, certificate)
                              └── /api/*   -> Node.js server (127.0.0.1:3417)
                                                  ├── SQLite file /var/lib/painted-shacks/painted-shacks.db
                                                  └── inspection photos /var/lib/painted-shacks/photos/YYYY-MM/*.jpg
+                                                     (public wall photos in photos/public/*.jpg)
 nightly 01:30 -> database copy to /var/backups/painted-shacks (kept 30 days), new photos copied to /var/backups/painted-shacks/photos
 ```
 
@@ -48,7 +49,7 @@ Real data (owner Lightning addresses, sponsor contacts) is **not** kept in this 
 
 ## Public dashboard
 
-`dashboard/index.html` + `accountability.js` is the main page: **Painted Shacks Accountability**, in the format of the team's draft of 25 Nov 2026 (walls, family terms, learning, money in and out, partners, photos). The team fills in the rest in the admin app's **Public report** page (Funding → Costs and public report): signed agreements, the blank agreement link, costs and donations with proof links, walls waiting on payment or under review, the questions list and the draft note. Each sponsor's page has its video post and reach (the reach numbers show only to that paid partner after sign-in, never publicly); each sponsor payment can carry a public proof link. Until a part is filled in, the page keeps the draft's text and made-up numbers, marked SAMPLE or DRAFT 25 NOV (the list `D` at the top of `accountability.js`). Learning switches to real numbers once the first lesson is finished. `/dashboard/accountability/` forwards to it.
+`dashboard/index.html` + `accountability.js` is the main page: **Painted Shacks Accountability**, in the format of the team's draft of 25 Nov 2026 (walls, family terms, learning, money in and out, partners, photos). Photos: one public wall photo per shack, chosen on the shack's page in admin (upload, or pick an inspection photo); shown by logo name only. The team fills in the rest in the admin app's **Public report** page (Funding → Costs and public report): signed agreements, the blank agreement link, costs and donations with proof links, walls waiting on payment or under review, the questions list and the draft note. Each sponsor's page has its video post and reach (the reach numbers show only to that paid partner after sign-in, never publicly); each sponsor payment can carry a public proof link. Until a part is filled in, the page keeps the draft's text and made-up numbers, marked SAMPLE or DRAFT 25 NOV (the list `D` at the top of `accountability.js`). Learning switches to real numbers once the first lesson is finished. `/dashboard/accountability/` forwards to it.
 
 ### Partner view (paid sponsors only)
 

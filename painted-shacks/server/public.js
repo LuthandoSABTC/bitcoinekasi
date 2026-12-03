@@ -301,6 +301,9 @@ function init({ db, pay, learn, send, Bad }) {
       months, paid_total_sats: paidTotal,
       funding: { rows: funding, total_sats: funding.reduce((a, r) => a + r.amount_sats, 0),
                  sponsors: new Set(funding.map(r => r.sponsor)).size },
+      // Public wall photos chosen in admin: labelled by the logo on the wall only.
+      wall_photos: db.prepare("select w.id, w.updated_at, s.shack_no from wall_photos w join shacks s on s.id = w.shack_id where s.status <> 'removed' order by s.shack_no").all()
+        .map(w => { const sh = shacks.find(x => x.shack_no === w.shack_no); return { id: w.id, src: "/api/public/wall-photo/" + w.id + ".jpg", label: (sh && sh.sponsor) || "Painted wall" }; }),
       sponsors: [...sponsorWalls.values()].sort((a, b) => b.walls - a.walls || a.name.localeCompare(b.name)),
       accountability,
     };

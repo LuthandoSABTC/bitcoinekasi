@@ -580,6 +580,15 @@ function open(file) {
   });
   // 2026-11-30: one private link per paid sponsor (Hermann's idea), e.g. /painted-shacks-paid-partner-aqua, with its own password.
   // Replaces the email sign-ins above (partner_logins is no longer used). Old partner sessions are dropped, so partners sign in again.
+  // 2026-12-03 (Luthando): one public wall photo per shack for the report's Photos section. Admin picks an inspection photo or uploads one.
+  // Files live in PHOTO_DIR/public/<id>.jpg. Shown by logo name only, never a family name.
+  db.exec(`create table if not exists wall_photos (
+    shack_id   text primary key references shacks(id) on delete cascade,
+    id         text not null unique,
+    file       text not null,
+    bytes      integer not null,
+    updated_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  )`);
   if (!db.prepare("select 1 from sqlite_master where type = 'table' and name = 'partner_links'").get()) {
     db.exec(`create table partner_links (
       sponsor_id    text primary key references sponsors(id) on delete cascade,

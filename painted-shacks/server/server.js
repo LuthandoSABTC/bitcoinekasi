@@ -178,6 +178,15 @@ async function handle(req, res) {
   const p = url.pathname.replace(/\/+$/, "");
   const method = req.method;
 
+  // Public wall photo (report's Photos section). Only photos an admin chose for a shack; random id, never a family name.
+  const wp = p.match(/^\/api\/public\/wall-photo\/([\w-]{8,64})\.jpg$/);
+  if (wp && (method === "GET" || method === "HEAD")) {
+    const row = db.prepare("select file from wall_photos where id = ?").get(wp[1]);
+    if (!row) throw new Bad("Not found", 404);
+    let buf; try { buf = require("node:fs").readFileSync(photoPath(row.file)); } catch { throw new Bad("Not found", 404); }
+    return send(res, 200, buf, { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=2592000, immutable" });
+  }
+
   // Public dashboard data (/dashboard): read-only, no sign-in, only non-private numbers. See public.js.
   if (p.startsWith("/api/public/") && publicData.routes(req, res, p, method)) return;
 
@@ -237,6 +246,9 @@ async function handle(req, res) {
 
   // Lessons, quizzes and each owner's learning progress (server/learn.js).
   if (await learn.adminRoutes(req, res, p, method, user, url)) return;
+
+  // Public wall photos (one per shack): list, upload a JPEG, pick an inspection photo, or remove.
+  if (await wallPhotoRoutes(req, res, p, method)) return;
 
   if (p === "/api/data" && method === "GET") {
     const out = {};
@@ -401,7 +413,44 @@ function photoPath(file) {
   if (!full.startsWith(path.resolve(PHOTO_DIR) + path.sep)) throw new Bad("Not found", 404);
   return full;
 }
-// Remove photo files whose inspection was deleted.
+async function wallPhotoRoutes(req, res, p, method) {
+  const fs = require("node:fs"), path = require("node:path");
+  if (p === "/api/wall-photos" && method === "GET") return send(res, 200, db.prepare("select shack_id, id, bytes, updated_at from wall_photos").all()), true;
+  const m = p.match(/^\/api\/shacks\/([\w-]{1,64})\/wall-photo$/);
+  if (!m) return false;
+  const shack = db.prepare("select id from shacks where id = ?").get(m[1]);
+  if (!shack) throw new Bad("Shack not found.", 404);
+  const old = db.prepare("select file from wall_photos where shack_id = ?").get(shack.id);
+  const removeOld = () => { if (old) try { fs.unlinkSync(photoPath(old.file)); } catch {} };
+  const save = buf => {
+    if (buf.length < 1000 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) throw new Bad("That file is not a JPEG photo.", 415);
+    const id = crypto.randomBytes(12).toString("base64url"), file = `public/${id}.jpg`, full = photoPath(file);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full + ".part", buf); fs.renameSync(full + ".part", full);
+    db.prepare(`insert into wall_photos(shack_id, id, file, bytes) values (?,?,?,?)
+                on conflict(shack_id) do update set id = excluded.id, file = excluded.file, bytes = excluded.bytes, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`).run(shack.id, id, file, buf.length);
+    removeOld(); publicData.clear();
+    return { id };
+  };
+  if (method === "PUT") {
+    if ((req.headers["content-type"] || "") !== "image/jpeg") throw new Bad("Photos must be JPEG.", 415);
+    return send(res, 201, save(await readBody(req, MAX_PHOTO_BYTES))), true;
+  }
+  if (method === "POST") {
+    const { photo_id } = await readJson(req);
+    const ph = db.prepare("select p.file from inspection_photos p join inspections i on i.id = p.inspection_id where p.id = ? and i.shack_id = ?").get(String(photo_id || ""), shack.id);
+    if (!ph) throw new Bad("Pick a photo from this shack's inspections.", 404);
+    let buf; try { buf = fs.readFileSync(photoPath(ph.file)); } catch { throw new Bad("Photo file missing", 404); }
+    return send(res, 201, save(buf)), true;
+  }
+  if (method === "DELETE") {
+    db.prepare("delete from wall_photos where shack_id = ?").run(shack.id); removeOld(); publicData.clear();
+    return send(res, 200, { ok: true }), true;
+  }
+  return false;
+}
+
+// Remove photo files whose inspection was deleted (public wall photos in PHOTO_DIR/public are kept).
 function sweepPhotos() {
   const fs = require("node:fs"), path = require("node:path");
   try {
@@ -409,7 +458,7 @@ function sweepPhotos() {
     const keep = new Set(db.prepare("select file from inspection_photos").all().map(r => r.file));
     for (const month of fs.existsSync(PHOTO_DIR) ? fs.readdirSync(PHOTO_DIR) : []) {
       const dir = path.join(PHOTO_DIR, month);
-      if (!fs.statSync(dir).isDirectory()) continue;
+      if (month === "public" || !fs.statSync(dir).isDirectory()) continue;
       for (const f of fs.readdirSync(dir)) if (!keep.has(`${month}/${f}`)) fs.unlinkSync(path.join(dir, f));
     }
   } catch (e) { console.error("photo sweep", e); }

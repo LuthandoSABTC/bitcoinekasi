@@ -230,3 +230,43 @@ test("partner view: one private link and password per paid sponsor; families by 
   assert.equal((await call("DELETE", "/api/partner-links/spn1")).status, 200);
   assert.equal((await fetch(appUrl + "/api/partner/link/fedi-xyz")).status, 404, "turned off");
 });
+
+test("public wall photo: admin uploads or picks one per shack; the report shows it by logo name only", async () => {
+  const login = await fetch(appUrl + "/api/login", { method: "POST", headers: { "Content-Type": "application/json", "X-PS-Admin": "1" }, body: JSON.stringify({ email: "a@x.co", password: "admin-password-1" }) });
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  q("insert into sponsors(id, name) values ('spwp','Wall Logo')").run();
+  q("insert into shacks(id, shack_no, sponsor_id, area) values ('swp1',40,'spwp','Section Z')").run();
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2000, 7)]);
+  const put = (sid, body, type = "image/jpeg") => fetch(appUrl + `/api/shacks/${sid}/wall-photo`, { method: "PUT", headers: { "Content-Type": type, "X-PS-Admin": "1", Cookie: cookie }, body });
+  assert.equal((await fetch(appUrl + "/api/shacks/swp1/wall-photo", { method: "PUT", headers: { "Content-Type": "image/jpeg", "X-PS-Admin": "1" }, body: jpeg })).status, 401, "sign-in needed");
+  { const r0 = await put("swp1", Buffer.from("not a photo at all".repeat(100))); assert.equal(r0.status, 415, await r0.text()); }
+  let r = await put("swp1", jpeg); assert.equal(r.status, 201);
+  const first = (await r.json()).id;
+  let d = await (await fetch(appUrl + "/api/public/dashboard")).json();
+  assert.deepEqual(d.wall_photos.map(w => w.label), ["Wall Logo"]);
+  assert.ok(!JSON.stringify(d.wall_photos).includes("swp1") && !JSON.stringify(d.wall_photos).includes("Section"));
+  const img = await fetch(appUrl + d.wall_photos[0].src);
+  assert.equal(img.status, 200); assert.equal(img.headers.get("content-type"), "image/jpeg");
+  // Replacing it gives a new address; the old one stops working.
+  r = await put("swp1", jpeg); const second = (await r.json()).id;
+  assert.notEqual(first, second);
+  assert.equal((await fetch(appUrl + `/api/public/wall-photo/${first}.jpg`)).status, 404);
+  // Pick a photo from this shack's inspection instead (a photo from another shack is refused).
+  q("insert into staff(id, email, full_name, role, pw_hash) values ('insp9','i9@x.co','I','inspector','x')").run();
+  q("insert into inspections(id, shack_id, inspector_id, inspected_on, paint, logo, result) values ('iwp1','swp1','insp9','2026-12-01','good','yes','good')").run();
+  fs.mkdirSync(path.join(app.PHOTO_DIR, "2026-12"), { recursive: true });
+  fs.writeFileSync(path.join(app.PHOTO_DIR, "2026-12", "pwp1.jpg"), jpeg);
+  q("insert into inspection_photos(id, inspection_id, file, bytes) values ('pwp1','iwp1','2026-12/pwp1.jpg',?)").run(jpeg.length);
+  const post = id => fetch(appUrl + "/api/shacks/swp1/wall-photo", { method: "POST", headers: { "Content-Type": "application/json", "X-PS-Admin": "1", Cookie: cookie }, body: JSON.stringify({ photo_id: id }) });
+  assert.equal((await post("nope")).status, 404);
+  r = await post("pwp1"); assert.equal(r.status, 201, await r.clone().text());
+  const third = (await r.json()).id;
+  assert.equal((await fetch(appUrl + `/api/public/wall-photo/${third}.jpg`)).status, 200);
+  assert.equal((await fetch(appUrl + `/api/public/wall-photo/${second}.jpg`)).status, 404);
+  // Remove.
+  r = await fetch(appUrl + "/api/shacks/swp1/wall-photo", { method: "DELETE", headers: { "X-PS-Admin": "1", Cookie: cookie } });
+  assert.equal(r.status, 200);
+  d = await (await fetch(appUrl + "/api/public/dashboard")).json();
+  assert.equal(d.wall_photos.length, 0);
+  assert.equal((await fetch(appUrl + `/api/public/wall-photo/${third}.jpg`)).status, 404);
+});

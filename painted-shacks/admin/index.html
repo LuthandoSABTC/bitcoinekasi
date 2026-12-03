@@ -415,14 +415,58 @@ pages.shack = id => {
         ${o ? `<a class="btn ghost" href="#/owner/${o.id}">Open owner</a>` : ""}
         ${!isNew ? '<button class="btn danger" type="button" id="del" style="margin-left:auto">Delete</button>' : ""}</div>
     </form>
+    ${isNew ? "" : `<div class="card" id="wallphoto"><h2>Public wall photo</h2><p class="muted" style="margin:0">Loading…</p></div>`}
     ${isNew ? "" : inspectionHistory(s)}`);
   bindInspectionHistory();
+  if (!isNew) drawWallPhoto(s);
   bindForm("ps_shacks", s, f => ({
     shack_no: Number(f.shack_no), status: f.status, sponsor_id: f.sponsor_id, owner_id: f.owner_id, first_painted_on: f.first_painted_on,
     area: f.area, name: f.name, needs_maintenance: !!f.needs_maintenance, photo_url: f.photo_url, x_post_url: f.x_post_url,
     latitude: f.latitude === "" ? null : Number(f.latitude), longitude: f.longitude === "" ? null : Number(f.longitude), notes: f.notes
   }), r => "#/shack/" + r.id, "#/shacks", `Delete shack ${s.shack_no}? This cannot be undone.`);
 };
+
+/* ---------- Public wall photo: one per shack, shown on the public report's Photos section by logo name only */
+async function shrinkJpeg(file, max = 1600) {
+  const img = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(img.width, img.height));
+  const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return new Promise(ok => c.toBlob(ok, "image/jpeg", 0.82));
+}
+async function drawWallPhoto(s) {
+  const box = $("#wallphoto"); if (!box) return;
+  if (DEMO) { box.innerHTML = `<h2>Public wall photo</h2><p class="muted" style="margin:0">Not available in the demo.</p>`; return; }
+  let cur = null;
+  try { cur = (await call("GET", "/api/wall-photos")).find(w => w.shack_id === s.id) || null; }
+  catch (err) { box.innerHTML = `<h2>Public wall photo</h2><p class="muted">${esc(friendlyError(err))}</p>`; return; }
+  const insp = inspectionsOf(s.id).flatMap(i => photosOf(i.id).map(p => ({...p, on: i.inspected_on})));
+  box.innerHTML = `<h2>Public wall photo</h2>
+    <p class="sub">Shown on the public report under Photos, named only by the logo on the wall (${esc(sponsorName(s.sponsor_id))}). Never shows the family's name.</p>
+    ${cur ? `<div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap"><img src="/api/public/wall-photo/${esc(cur.id)}.jpg" alt="Public wall photo" style="width:220px;max-width:100%;border-radius:10px;background:var(--raise)">
+      <button class="btn danger small" type="button" id="wpremove">Remove from report</button></div>` : `<p class="muted">No public photo yet.</p>`}
+    <div class="actions" style="margin-top:12px"><label class="btn ghost small" style="cursor:pointer">${cur ? "Upload a different photo" : "Upload a photo"}<input type="file" accept="image/*" id="wpfile" hidden></label></div>
+    ${insp.length ? `<p class="sub" style="margin-top:12px">Or use a photo from an inspection:</p><div style="display:flex;gap:8px;overflow-x:auto">${insp.map(p => `<div style="display:grid;gap:4px;justify-items:center"><img src="/api/photos/${esc(p.id)}" alt="Inspection photo ${esc(fmtDate(p.on))}" loading="lazy" style="width:120px;height:120px;object-fit:cover;border-radius:10px;background:var(--raise)"><button class="btn ghost small" type="button" data-wpuse="${esc(p.id)}">Use this</button></div>`).join("")}</div>` : ""}`;
+  const done = async msg => { toast(msg); await drawWallPhoto(s); };
+  $("#wpfile").addEventListener("change", async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const blob = await shrinkJpeg(f);
+      const r = await fetch(`/api/shacks/${encodeURIComponent(s.id)}/wall-photo`, {method: "PUT", credentials: "same-origin", headers: {"Content-Type": "image/jpeg", "X-PS-Admin": "1"}, body: blob});
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Upload failed (" + r.status + ").");
+      await done("Photo added to the public report");
+    } catch (err) { toast(friendlyError(err), true); }
+  });
+  box.querySelectorAll("[data-wpuse]").forEach(b => b.addEventListener("click", async () => {
+    try { await call("POST", `/api/shacks/${encodeURIComponent(s.id)}/wall-photo`, {photo_id: b.dataset.wpuse}); await done("Photo added to the public report"); }
+    catch (err) { toast(friendlyError(err), true); }
+  }));
+  $("#wpremove")?.addEventListener("click", async () => {
+    if (!confirm("Remove this photo from the public report?")) return;
+    try { await call("DELETE", `/api/shacks/${encodeURIComponent(s.id)}/wall-photo`); await done("Photo removed"); }
+    catch (err) { toast(friendlyError(err), true); }
+  });
+}
 
 function inspectionHistory(s) {
   const list = inspectionsOf(s.id);
