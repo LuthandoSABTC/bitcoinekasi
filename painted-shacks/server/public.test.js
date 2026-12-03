@@ -270,3 +270,22 @@ test("public wall photo: admin uploads or picks one per shack; the report shows 
   assert.equal(d.wall_photos.length, 0);
   assert.equal((await fetch(appUrl + `/api/public/wall-photo/${third}.jpg`)).status, 404);
 });
+
+test("sponsor logo picture: admin uploads PNG or JPEG; public pages get it by logo name", async () => {
+  const login = await fetch(appUrl + "/api/login", { method: "POST", headers: { "Content-Type": "application/json", "X-PS-Admin": "1" }, body: JSON.stringify({ email: "a@x.co", password: "admin-password-1" }) });
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  q("insert into sponsors(id, name) values ('splg','Logo Pic Co')").run();
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(500, 3)]);
+  const put = (body, type, ck = cookie) => fetch(appUrl + "/api/sponsors/splg/logo", { method: "PUT", headers: { "Content-Type": type, "X-PS-Admin": "1", ...(ck ? { Cookie: ck } : {}) }, body });
+  assert.equal((await put(png, "image/png", null)).status, 401, "sign-in needed");
+  assert.equal((await put(png, "image/jpeg")).status, 415, "type must match the bytes");
+  assert.equal((await put(Buffer.from("<svg onload=alert(1)>"), "image/svg+xml")).status, 415);
+  let r = await put(png, "image/png"); assert.equal(r.status, 201);
+  let d = await (await fetch(appUrl + "/api/public/dashboard")).json();
+  const src = d.logos["Logo Pic Co"]; assert.match(src, /^\/api\/public\/logo\/[\w-]+\.png$/);
+  const img = await fetch(appUrl + src); assert.equal(img.status, 200); assert.equal(img.headers.get("content-type"), "image/png");
+  r = await fetch(appUrl + "/api/sponsors/splg/logo", { method: "DELETE", headers: { "X-PS-Admin": "1", Cookie: cookie } }); assert.equal(r.status, 200);
+  d = await (await fetch(appUrl + "/api/public/dashboard")).json();
+  assert.equal(d.logos["Logo Pic Co"], undefined);
+  assert.equal((await fetch(appUrl + src)).status, 404);
+});

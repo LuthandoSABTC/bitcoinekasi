@@ -30,7 +30,7 @@ if (fs.existsSync(PHOTO_DIR)) {
     const dst = path.join(DIR, "photos", month);
     fs.mkdirSync(dst, { recursive: true });
     for (const f of fs.readdirSync(src)) {
-      if (!f.endsWith(".jpg") || fs.existsSync(path.join(dst, f))) continue;
+      if (!/\.(jpg|png)$/.test(f) || fs.existsSync(path.join(dst, f))) continue;
       fs.copyFileSync(path.join(src, f), path.join(dst, f)); copied++;
     }
   }

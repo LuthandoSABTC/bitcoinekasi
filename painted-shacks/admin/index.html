@@ -426,6 +426,47 @@ pages.shack = id => {
   }), r => "#/shack/" + r.id, "#/shacks", `Delete shack ${s.shack_no}? This cannot be undone.`);
 };
 
+/* ---------- Logo picture: one per sponsor, shown next to the logo name on the public report and live view */
+// Shrinks in the browser (longest side 480 px). PNG keeps a see-through background; a JPEG stays JPEG. SVG becomes PNG.
+async function shrinkLogo(file, max = 480) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const w = img.naturalWidth || max, h = img.naturalHeight || Math.round(max / 2), k = Math.min(1, max / Math.max(w, h));
+    const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const type = file.type === "image/jpeg" ? "image/jpeg" : "image/png";
+    return { type, blob: await new Promise(ok => c.toBlob(ok, type, 0.88)) };
+  } finally { URL.revokeObjectURL(url); }
+}
+async function drawLogoPic(s) {
+  const box = $("#logopic"); if (!box) return;
+  if (DEMO) { box.innerHTML = `<h2>Logo picture</h2><p class="muted" style="margin:0">Not available in the demo.</p>`; return; }
+  let cur = null;
+  try { cur = (await call("GET", "/api/sponsor-logos")).find(l => l.sponsor_id === s.id) || null; }
+  catch (err) { box.innerHTML = `<h2>Logo picture</h2><p class="muted">${esc(friendlyError(err))}</p>`; return; }
+  box.innerHTML = `<h2>Logo picture</h2>
+    <p class="sub">Shown next to ${esc(s.name)} on the public report and the live view. PNG with a see-through background looks best; JPEG and SVG work too.</p>
+    ${cur ? `<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><img src="/api/public/logo/${esc(cur.id)}.${cur.type === "image/png" ? "png" : "jpg"}" alt="${esc(s.name)} logo" style="max-width:220px;max-height:90px;padding:10px;border-radius:10px;background:#fff;border:1px solid var(--line)">
+      <button class="btn danger small" type="button" id="lgremove">Remove</button></div>` : `<p class="muted">No logo picture yet.</p>`}
+    <div class="actions" style="margin-top:12px"><label class="btn ghost small" style="cursor:pointer">${cur ? "Upload a different logo" : "Upload a logo"}<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" id="lgfile" hidden></label></div>`;
+  $("#lgfile").addEventListener("change", async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const { type, blob } = await shrinkLogo(f);
+      if (!blob) throw new Error("Couldn't read that picture. Try a PNG or JPEG.");
+      const r = await fetch(`/api/sponsors/${encodeURIComponent(s.id)}/logo`, {method: "PUT", credentials: "same-origin", headers: {"Content-Type": type, "X-PS-Admin": "1"}, body: blob});
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Upload failed (" + r.status + ").");
+      toast("Logo added to the public pages"); await drawLogoPic(s);
+    } catch (err) { toast(friendlyError(err), true); }
+  });
+  $("#lgremove")?.addEventListener("click", async () => {
+    if (!confirm("Remove this logo picture from the public pages?")) return;
+    try { await call("DELETE", `/api/sponsors/${encodeURIComponent(s.id)}/logo`); toast("Logo removed"); await drawLogoPic(s); }
+    catch (err) { toast(friendlyError(err), true); }
+  });
+}
+
 /* ---------- Public wall photo: one per shack, shown on the public report's Photos section by logo name only */
 async function shrinkJpeg(file, max = 1600) {
   const img = await createImageBitmap(file);
@@ -621,6 +662,7 @@ pages.sponsor = id => {
         ${!isNew ? '<button class="btn danger" type="button" id="del" style="margin-left:auto">Delete</button>' : ""}</div>
     </form>
     ${isNew ? "" : `
+    <div class="card" id="logopic"><h2>Logo picture</h2><p class="muted" style="margin:0">Loading…</p></div>
     <div class="card"><div class="head" style="margin:0"><h2>Funding received</h2><a class="btn small" href="#/payment/new?sponsor=${s.id}">Add payment</a></div>
       ${pays.length ? `<div class="scroll"><table class="t"><thead><tr><th>Date</th><th class="r">Sats</th><th>Renews</th><th></th></tr></thead><tbody>
         ${pays.map(p => `<tr><td>${fmtDate(p.received_on)}</td><td class="r num">${fmtSats(p.amount_sats)}</td><td>${fmtDate(p.renews_on)}</td><td class="r"><a href="#/payment/${p.id}">Edit</a></td></tr>`).join("")}
@@ -632,7 +674,7 @@ pages.sponsor = id => {
     <div class="card" id="plogins"><h2>Private partner link</h2><p class="muted" style="margin:0">Loading…</p></div>
     <div class="card"><div class="head" style="margin:0"><h2>Contacts</h2><a class="btn small" href="#/contact/new?sponsor=${s.id}">Add contact</a></div>
       ${contacts.length ? `<div class="list">${contacts.map(c => `<a class="item" href="#/contact/${c.id}"><div class="main"><b>${esc(c.name)}</b><small>${esc([c.email, c.chat].filter(Boolean).join(" · ") || "No details")}</small></div></a>`).join("")}</div>` : '<p class="muted" style="margin:0">No contacts yet.</p>'}</div>`}`);
-  if (!isNew) drawPartnerLogins(s);
+  if (!isNew) { drawPartnerLogins(s); drawLogoPic(s); }
   bindForm("ps_sponsors", s, f => ({name: f.name.trim(), website: f.website, kind: f.kind, payment_status: f.payment_status, logo_url: f.logo_url,
     support_in_kind: f.support_in_kind, last_contact: f.last_contact, should_request_sats: !!f.should_request_sats, notes: f.notes}),
     r => "#/sponsor/" + r.id, "#/sponsors", `Delete ${s.name}? Shacks with this logo will show "No logo set".`);

@@ -308,6 +308,9 @@ function init({ db, pay, learn, send, Bad }) {
         .map(w => { const sh = shacks.find(x => x.shack_no === w.shack_no), kind = sh ? wallKind(sh) : "thanks";
           return { id: w.id, src: "/api/public/wall-photo/" + w.id + ".jpg", thumb: "/api/public/wall-photo/" + w.id + ".t.jpg",
                    label: (sh && sh.sponsor) || "Painted wall", kind: kind === "open" ? "open" : kind === "paid" ? "paid" : (sponsorWalls.get(sh && sh.sponsor) || {}).kind || kind }; }),
+      // Logo pictures uploaded in admin, by logo name.
+      logos: Object.fromEntries(db.prepare("select sp.name, l.id, l.type from sponsor_logos l join sponsors sp on sp.id = l.sponsor_id").all()
+        .map(r => [r.name, "/api/public/logo/" + r.id + (r.type === "image/png" ? ".png" : ".jpg")])),
       sponsors: [...sponsorWalls.values()].sort((a, b) => b.walls - a.walls || a.name.localeCompare(b.name)),
       accountability,
     };

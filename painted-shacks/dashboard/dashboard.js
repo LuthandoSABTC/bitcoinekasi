@@ -313,7 +313,9 @@
       ["thanks", "Thank-you walls", "Painted by the team to thank a project."],
       ["ekasi", "Bitcoin Ekasi", "Our own logo, and graffiti we paid an artist to paint."],
       ["other", "Other logos on the walls", "Bitcoin projects and communities we are proud to show on family homes."]];
-    const chip = s => { const u = safeUrl(s.website) || (/^casa$/i.test(s.name.trim()) ? "https://casa.io/" : null), label = esc(s.name) + (s.walls > 1 ? " <small>×" + s.walls + "</small>" : "");
+    const L = d.logos || {};
+    const chip = s => { const u = safeUrl(s.website) || (/^casa$/i.test(s.name.trim()) ? "https://casa.io/" : null),
+      label = (L[s.name] ? '<img class="lg" src="' + esc(L[s.name]) + '" alt="" loading="lazy">' : "") + esc(s.name) + (s.walls > 1 ? " <small>×" + s.walls + "</small>" : "");
       return u ? '<a class="spl chip-l" href="' + esc(u) + '" target="_blank" rel="noopener">' + label + " ↗</a>" : "<span>" + label + "</span>"; };
     $("sponsors").innerHTML = GROUPS.map(([k, title, desc]) => { const list = d.sponsors.filter(s => kind(s) === k);
       return list.length ? '<div class="logogrp"><h3>' + title + "</h3><p>" + desc + '</p><div class="sponsors">' + list.map(chip).join("") + "</div></div>" : ""; }).join("") ||

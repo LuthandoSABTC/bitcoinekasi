@@ -654,6 +654,16 @@ function open(file) {
       db.exec("commit");
     } catch (e) { db.exec("rollback"); throw e; } finally { db.exec("pragma foreign_keys = on"); }
   }
+  // 2026-12-03 (Luthando): a logo picture per sponsor, uploaded in admin and shown next to the name on the public pages.
+  // Files live in PHOTO_DIR/logos/<id>.png or .jpg (shrunk in the browser before upload).
+  db.exec(`create table if not exists sponsor_logos (
+    sponsor_id text primary key references sponsors(id) on delete cascade,
+    id         text not null unique,
+    file       text not null,
+    type       text not null check (type in ('image/png', 'image/jpeg')),
+    bytes      integer not null,
+    updated_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  )`);
   // 2026-12-03 (Luthando): the Blink logo is painted on a wall too, so it becomes wall 42 (next free number), with its Drive photo below.
   // No owner yet (add one in admin). Waits until the walls are in the app, so a new empty install doesn't get it as wall 1.
   if (db.prepare("select count(*) n from shacks").get().n) fixOnce("2026-12-03-blink-wall", () => {

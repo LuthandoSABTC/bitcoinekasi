@@ -181,6 +181,14 @@ async function handle(req, res) {
   const method = req.method;
 
   // Public wall photo (report's Photos section). Only photos an admin chose for a shack; random id, never a family name.
+  // Public sponsor logo picture (uploaded in admin), shown next to the logo name on the report and live view.
+  const lg = p.match(/^\/api\/public\/logo\/([\w-]{8,64})\.(png|jpg)$/);
+  if (lg && (method === "GET" || method === "HEAD")) {
+    const row = db.prepare("select file, type from sponsor_logos where id = ?").get(lg[1]);
+    if (!row) throw new Bad("Not found", 404);
+    let buf; try { buf = require("node:fs").readFileSync(photoPath(row.file)); } catch { throw new Bad("Not found", 404); }
+    return send(res, 200, buf, { "Content-Type": row.type, "Cache-Control": "public, max-age=2592000, immutable" });
+  }
   // "<id>.t.jpg" is a small copy for the photo grid (only the Drive photos have one); without one the full photo is sent.
   const wp = p.match(/^\/api\/public\/wall-photo\/([\w-]{8,64})(\.t)?\.jpg$/);
   if (wp && (method === "GET" || method === "HEAD")) {
@@ -253,6 +261,7 @@ async function handle(req, res) {
 
   // Public wall photos (one per shack): list, upload a JPEG, pick an inspection photo, or remove.
   if (await wallPhotoRoutes(req, res, p, method)) return;
+  if (await logoRoutes(req, res, p, method)) return;
 
   if (p === "/api/data" && method === "GET") {
     const out = {};
@@ -454,6 +463,40 @@ async function wallPhotoRoutes(req, res, p, method) {
   return false;
 }
 
+// Sponsor logo pictures: one per sponsor, PNG (keeps a see-through background) or JPEG, already shrunk by the admin app.
+const MAX_LOGO_BYTES = 600 * 1024;
+async function logoRoutes(req, res, p, method) {
+  const fs = require("node:fs"), path = require("node:path");
+  if (p === "/api/sponsor-logos" && method === "GET") return send(res, 200, db.prepare("select sponsor_id, id, type, bytes, updated_at from sponsor_logos").all()), true;
+  const m = p.match(/^\/api\/sponsors\/([\w-]{1,64})\/logo$/);
+  if (!m) return false;
+  const sp = db.prepare("select id from sponsors where id = ?").get(m[1]);
+  if (!sp) throw new Bad("Sponsor not found.", 404);
+  const old = db.prepare("select file from sponsor_logos where sponsor_id = ?").get(sp.id);
+  const removeOld = () => { if (old) try { fs.unlinkSync(photoPath(old.file)); } catch {} };
+  if (method === "PUT") {
+    const type = req.headers["content-type"] || "";
+    if (type !== "image/png" && type !== "image/jpeg") throw new Bad("Logos must be PNG or JPEG.", 415);
+    const buf = await readBody(req, MAX_LOGO_BYTES);
+    const png = buf.length > 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    const jpg = buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+    if (type === "image/png" ? !png : !jpg) throw new Bad("That file is not a PNG or JPEG picture.", 415);
+    const id = crypto.randomBytes(12).toString("base64url"), file = `logos/${id}.${png ? "png" : "jpg"}`, full = photoPath(file);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full + ".part", buf); fs.renameSync(full + ".part", full);
+    db.prepare(`insert into sponsor_logos(sponsor_id, id, file, type, bytes) values (?,?,?,?,?)
+                on conflict(sponsor_id) do update set id = excluded.id, file = excluded.file, type = excluded.type, bytes = excluded.bytes,
+                updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`).run(sp.id, id, file, type, buf.length);
+    removeOld(); publicData.clear();
+    return send(res, 201, { id }), true;
+  }
+  if (method === "DELETE") {
+    db.prepare("delete from sponsor_logos where sponsor_id = ?").run(sp.id); removeOld(); publicData.clear();
+    return send(res, 200, { ok: true }), true;
+  }
+  return false;
+}
+
 // Remove photo files whose inspection was deleted (public wall photos in PHOTO_DIR/public are kept).
 function sweepPhotos() {
   const fs = require("node:fs"), path = require("node:path");
@@ -462,7 +505,7 @@ function sweepPhotos() {
     const keep = new Set(db.prepare("select file from inspection_photos").all().map(r => r.file));
     for (const month of fs.existsSync(PHOTO_DIR) ? fs.readdirSync(PHOTO_DIR) : []) {
       const dir = path.join(PHOTO_DIR, month);
-      if (month === "public" || !fs.statSync(dir).isDirectory()) continue;
+      if (month === "public" || month === "logos" || !fs.statSync(dir).isDirectory()) continue;
       for (const f of fs.readdirSync(dir)) if (!keep.has(`${month}/${f}`)) fs.unlinkSync(path.join(dir, f));
     }
   } catch (e) { console.error("photo sweep", e); }

@@ -46,7 +46,11 @@
     try { localStorage.setItem("ps-acc-theme", root.dataset.theme); } catch (e) { /* ignore */ }
   });
 
+  // Logo pictures uploaded in admin, by logo name (d.logos).
+  let LOGOS = {};
+  const logoImg = name => LOGOS[name] ? '<img class="lg" src="' + esc(LOGOS[name]) + '" alt="" loading="lazy">' : "";
   function render(d) {
+    LOGOS = d.logos || {};
     const a = d.accountability, y = a.year, pr = d.programme, M = a.money, L = a.learning;
     const R = a.report || { questions: [], entries: [], show_draft_note: true };
     $("draftnote").hidden = R.show_draft_note === false;
@@ -94,7 +98,7 @@
     }
     const rows = [...base.filter(w => w.count), ...extra];
     const max = Math.max(1, ...rows.map(w => w.count));
-    const chip = s => { const u = safeUrl(s.website) || (/^casa$/i.test(s.name.trim()) ? "https://casa.io/" : null), label = esc(s.name) + (s.walls > 1 ? " <small>×" + s.walls + "</small>" : "");
+    const chip = s => { const u = safeUrl(s.website) || (/^casa$/i.test(s.name.trim()) ? "https://casa.io/" : null), label = logoImg(s.name) + esc(s.name) + (s.walls > 1 ? " <small>×" + s.walls + "</small>" : "");
       return u ? '<a class="chip" href="' + esc(u) + '" target="_blank" rel="noopener">' + label + " ↗</a>" : '<span class="chip">' + label + "</span>"; };
     $("wallcard").innerHTML = rows.map(w =>
       '<div class="row"><div class="h"><b>' + esc(w.label) + (w.draft ? " " + DRAFT : "") + '</b><span class="n">' + n(w.count) + '</span></div><div class="bar' +
@@ -189,7 +193,7 @@
       const draft = D.posts.find(x => x.match.test(p.name)), site = safeUrl(p.website) || (draft && safeUrl(draft.site));
       // The video post typed in the admin app; the draft's until then.
       const v = p.video, extra = v ? { video: v.on ? day(v.on) : null, x: safeUrl(v.x), nostr: safeUrl(v.nostr), soon: v.coming_soon && !v.x && !v.nostr, real: true } : draft;
-      let h = '<div class="card"><h3>' + (site ? '<a href="' + esc(site) + '" target="_blank" rel="noopener">' + esc(p.name) + " ↗</a>" : esc(p.name)) + "</h3>" +
+      let h = '<div class="card">' + (LOGOS[p.name] ? '<div class="plogo"><img src="' + esc(LOGOS[p.name]) + '" alt="' + esc(p.name) + ' logo" loading="lazy"></div>' : "") + "<h3>" + (site ? '<a href="' + esc(site) + '" target="_blank" rel="noopener">' + esc(p.name) + " ↗</a>" : esc(p.name)) + "</h3>" +
         "<p>Paid partner</p>" +
         "<p>" + plural(p.walls, "wall") + ": shack " + p.shacks.map(x => "#" + x).join(", ") + "</p>" +
         (p.last_paid_on ? "<p>Paid " + esc(day(p.last_paid_on)) + (p.renews_on ? " · renews " + esc(day(p.renews_on)) : "") + "</p>" : "");
