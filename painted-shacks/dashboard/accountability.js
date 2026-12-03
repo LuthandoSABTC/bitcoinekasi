@@ -210,10 +210,9 @@
       return h + "</div>";
     }).join("") || '<p class="empty">Partners show here once their payment is recorded.</p>';
 
-    // Wall photos chosen in admin (one per shack), named by the logo only.
-    const WP = d.wall_photos || [];
-    if (WP.length) $("wallphotos").innerHTML = WP.map(w => '<figure><a href="' + esc(w.src) + '" target="_blank" rel="noopener"><img src="' + esc(w.src) +
-      '" alt="' + esc(w.label) + ' wall" loading="lazy"></a><figcaption>' + esc(w.label) + "</figcaption></figure>").join("");
+    // Wall photos (one per shack), named by the logo only, grouped like the walls card. Drawn by gallery.js.
+    if (window.PSGallery) PSGallery.set((d.wall_photos || []).map(w => ({ src: w.src, thumb: w.thumb, label: w.label,
+      group: w.kind === "open" ? "open" : kindOf({ name: w.label, kind: w.kind }) })));
 
     $("q-card").hidden = !R.questions.length;
     $("q-list").innerHTML = R.questions.map(q => "<li>" + esc(q) + "</li>").join("");

@@ -654,6 +654,31 @@ function open(file) {
       db.exec("commit");
     } catch (e) { db.exec("rollback"); throw e; } finally { db.exec("pragma foreign_keys = on"); }
   }
+  // 2026-12-03 (Luthando): the wall photos from the team's Drive folder, one per logo, shrunk and shipped in wall-photos/
+  // (photos.json says which logo each is). Each goes to the first wall with that logo that has no public photo yet.
+  // Remembered per photo, so one an admin removes or replaces never comes back; one whose logo isn't in the data yet waits.
+  {
+    const seedDir = path.join(__dirname, "..", "wall-photos");
+    const photoDir = process.env.PHOTO_DIR || path.join(path.dirname(file), "photos");
+    const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    let seeds = []; try { seeds = JSON.parse(fs.readFileSync(path.join(seedDir, "photos.json"), "utf8")); } catch {}
+    const walls = seeds.length ? db.prepare(`select s.id, sp.name from shacks s join sponsors sp on sp.id = s.sponsor_id
+        where s.status <> 'removed' and not exists (select 1 from wall_photos w where w.shack_id = s.id) order by s.shack_no`).all() : [];
+    for (const seed of seeds) {
+      const key = "wall-photo:" + seed.file, names = seed.names.map(norm);
+      if (db.prepare("select 1 from data_fixes where key = ?").get(key)) continue;
+      const i = walls.findIndex(w => names.includes(norm(w.name)));
+      if (i < 0) continue;
+      const wall = walls.splice(i, 1)[0], id = require("node:crypto").randomBytes(12).toString("base64url"), rel = `public/${id}.jpg`;
+      try {
+        fs.mkdirSync(path.join(photoDir, "public"), { recursive: true });
+        fs.copyFileSync(path.join(seedDir, seed.file + ".jpg"), path.join(photoDir, rel));
+        fs.copyFileSync(path.join(seedDir, seed.file + ".t.jpg"), path.join(photoDir, `public/${id}.t.jpg`));
+      } catch (e) { console.error("Wall photo " + seed.file + " not added:", e.message); continue; }
+      db.prepare("insert into wall_photos(shack_id, id, file, bytes) values (?,?,?,?)").run(wall.id, id, rel, fs.statSync(path.join(photoDir, rel)).size);
+      db.prepare("insert into data_fixes(key) values (?)").run(key);
+    }
+  }
   return db;
 }
 

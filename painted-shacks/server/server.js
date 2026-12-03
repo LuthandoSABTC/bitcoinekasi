@@ -181,11 +181,13 @@ async function handle(req, res) {
   const method = req.method;
 
   // Public wall photo (report's Photos section). Only photos an admin chose for a shack; random id, never a family name.
-  const wp = p.match(/^\/api\/public\/wall-photo\/([\w-]{8,64})\.jpg$/);
+  // "<id>.t.jpg" is a small copy for the photo grid (only the Drive photos have one); without one the full photo is sent.
+  const wp = p.match(/^\/api\/public\/wall-photo\/([\w-]{8,64})(\.t)?\.jpg$/);
   if (wp && (method === "GET" || method === "HEAD")) {
     const row = db.prepare("select file from wall_photos where id = ?").get(wp[1]);
     if (!row) throw new Bad("Not found", 404);
-    let buf; try { buf = require("node:fs").readFileSync(photoPath(row.file)); } catch { throw new Bad("Not found", 404); }
+    const fs = require("node:fs");
+    let buf; try { buf = fs.readFileSync(photoPath(wp[2] && fs.existsSync(photoPath(row.file.replace(/\.jpg$/, ".t.jpg"))) ? row.file.replace(/\.jpg$/, ".t.jpg") : row.file)); } catch { throw new Bad("Not found", 404); }
     return send(res, 200, buf, { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=2592000, immutable" });
   }
 
@@ -423,7 +425,7 @@ async function wallPhotoRoutes(req, res, p, method) {
   const shack = db.prepare("select id from shacks where id = ?").get(m[1]);
   if (!shack) throw new Bad("Shack not found.", 404);
   const old = db.prepare("select file from wall_photos where shack_id = ?").get(shack.id);
-  const removeOld = () => { if (old) try { fs.unlinkSync(photoPath(old.file)); } catch {} };
+  const removeOld = () => { if (old) for (const f of [old.file, old.file.replace(/\.jpg$/, ".t.jpg")]) try { fs.unlinkSync(photoPath(f)); } catch {} };
   const save = buf => {
     if (buf.length < 1000 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) throw new Bad("That file is not a JPEG photo.", 415);
     const id = crypto.randomBytes(12).toString("base64url"), file = `public/${id}.jpg`, full = photoPath(file);
