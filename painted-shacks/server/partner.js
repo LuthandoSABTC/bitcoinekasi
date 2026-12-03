@@ -68,11 +68,14 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
                   inspections: i.total, inspections_passed: i.passed, latest_inspection: i.latest, latest_inspection_on: i.latest_on });
     }
     // This sponsor's own video post and reach (impressions, views). Never other sponsors' numbers.
-    const v = db.prepare("select video_on, video_x_url, video_nostr_url, photo_on, photo_x_url, photo_nostr_url, impressions, views, coming_soon, note from partner_posts where sponsor_id = ?").get(u.sponsor_id);
+    const v = db.prepare("select * from partner_posts where sponsor_id = ?").get(u.sponsor_id);
     const link = x => (typeof x === "string" && /^https:\/\//i.test(x) ? x : null);
     const reach = v ? { video_on: v.video_on || null, x: link(v.video_x_url), nostr: link(v.video_nostr_url),
                         photo: { on: v.photo_on || null, x: link(v.photo_x_url), nostr: link(v.photo_nostr_url) }, impressions: v.impressions ?? null,
-                        views: v.views ?? null, coming_soon: !!v.coming_soon, note: v.note || null } : null;
+                        views: v.views ?? null, coming_soon: !!v.coming_soon, note: v.note || null,
+                        more: Object.fromEntries(["engagements", "likes", "reposts", "replies", "bookmarks", "profile_visits", "new_followers", "engagement_rate", "view_rate"]
+                          .map(k => [k, v[k] ?? null])),
+                        context: v.reach_context || null, story: storyOf(v.story, link) } : null;
     // This sponsor's own payments: sats first; the dollar value when received only as a note (Luthando, 2 Dec 2026).
     const payments = db.prepare("select received_on, purpose, amount_sats, usd_when_received, renews_on from sponsor_payments where sponsor_id = ? order by received_on desc")
       .all(u.sponsor_id).map(p => ({ received_on: p.received_on, purpose: p.purpose === "Painted Shacks" ? "Logo on a shack" : p.purpose, sats: p.amount_sats,
@@ -169,3 +172,12 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
 }
 
 module.exports = { init };
+
+// A partner's storytelling series, typed in admin one post per line: "Title | 2026-07-15 or 'coming soon' | https://link".
+function storyOf(text, link) {
+  return String(text || "").split("\n").map(l => l.split("|").map(x => x.trim())).filter(([t]) => t).slice(0, 12).map(([title, when, url]) => {
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(when || "") ? when : null;
+    return { title: title.slice(0, 120), date, when: date ? null : (when || "coming soon").slice(0, 60), url: link ? link(url) : null, done: !!date };
+  });
+}
+module.exports.storyOf = storyOf;

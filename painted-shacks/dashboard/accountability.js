@@ -196,7 +196,7 @@
       const links = [];
       // Every partner card says something about the video: posted (with links) or coming soon.
       if (extra && !extra.soon && (extra.video || extra.x || extra.nostr)) {
-        if (extra.video) h += "<p>Video posted " + esc(extra.video) + "</p>";
+        if (extra.video) h += "<p>Video posted " + esc(extra.video) + (v && v.story && v.story.done ? " · post " + v.story.done + " of " + v.story.total : "") + "</p>";
         if (extra.x) links.push('<a href="' + esc(extra.x) + '" target="_blank" rel="noopener">Watch on X ↗</a>');
         if (extra.nostr) links.push('<a href="' + esc(extra.nostr) + '" target="_blank" rel="noopener">Watch on nostr ↗</a>');
       } else h += "<p>Video coming soon</p>";

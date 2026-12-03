@@ -218,7 +218,9 @@ function init({ db, pay, learn, send, Bad }) {
       const v = videos.get(sid);
       if (v) e.video = { on: v.video_on || null, x: webLink(v.video_x_url), nostr: webLink(v.video_nostr_url),
                          photo: { on: v.photo_on || null, x: webLink(v.photo_x_url), nostr: webLink(v.photo_nostr_url) },
-                         coming_soon: !!v.coming_soon, note: v.note || null };
+                         coming_soon: !!v.coming_soon, note: v.note || null,
+                         // The storytelling series: only how many posts are out of how many (the details are on the partner's own page).
+                         story: (st => st.length ? { done: st.filter(x => x.done).length, total: st.length } : null)(require("./partner").storyOf(v.story)) };
     }
     // Cleaning inspections this year: totals only (each family's results are for paid partners, see partner.js).
     // Passed = the inspector found the shack and yard clean (inspections.clean). Older inspections without that question are left out.

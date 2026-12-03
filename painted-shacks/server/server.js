@@ -56,7 +56,9 @@ const T = {
     cols: { period: "text!", paid_on: "date!", households: "int!", amount_sats: "int!", proof_url: "url" } },
   partner_posts: {
     cols: { sponsor_id: "id!", video_on: "date", video_x_url: "url", video_nostr_url: "url", photo_on: "date", photo_x_url: "url", photo_nostr_url: "url", impressions: "int", views: "int",
-            coming_soon: "bool", note: "text" } },
+            coming_soon: "bool", note: "text",
+            engagements: "int", likes: "int", reposts: "int", replies: "int", bookmarks: "int", profile_visits: "int", new_followers: "int",
+            engagement_rate: "num", view_rate: "num", reach_context: "text", story: "text" } },
   owners: {
     cols: { full_name: "text", phone: "text", age: "int", occupation: "text", lightning_address: "lnaddr", show_address_publicly: "bool",
             preferred_language: "text", active: "bool", joined_on: "date", notes: "text" } },

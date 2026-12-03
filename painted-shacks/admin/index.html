@@ -1083,6 +1083,13 @@ pages.video = (id, params) => {
       <label class="fld wide">Video on nostr<input type="url" name="video_nostr_url" value="${esc(v.video_nostr_url)}" placeholder="https://primal.net/e/…"></label>
       <label class="fld">Impressions on X<input type="number" name="impressions" min="0" step="1" value="${esc(v.impressions)}"><span class="hint">From X analytics, four weeks after posting. Only this partner sees it, after signing in.</span></label>
       <label class="fld">Video views<input type="number" name="views" min="0" step="1" value="${esc(v.views)}"></label>
+      <p class="sub wide" style="margin:8px 0 0">More reach from X analytics (optional). Only this partner sees these, after signing in.</p>
+      ${[["engagements", "Engagements"], ["likes", "Likes"], ["reposts", "Reposts"], ["replies", "Replies"], ["bookmarks", "Bookmarks"], ["profile_visits", "Profile visits"], ["new_followers", "New followers"]]
+        .map(([k, l]) => `<label class="fld">${l}<input type="number" name="${k}" min="0" step="1" value="${esc(v[k])}"></label>`).join("")}
+      <label class="fld">Engagement rate (%)<input type="number" name="engagement_rate" min="0" max="100" step="0.1" value="${esc(v.engagement_rate)}"></label>
+      <label class="fld">Pressed play (%)<input type="number" name="view_rate" min="0" max="100" step="0.1" value="${esc(v.view_rate)}"><span class="hint">Share of people who saw the post and played the video.</span></label>
+      <label class="fld wide">One line about how the post did<input type="text" name="reach_context" maxlength="300" value="${esc(v.reach_context)}" placeholder="e.g. The best post on our account in those 4 weeks."></label>
+      <label class="fld wide">Storytelling series<textarea name="story" rows="4" placeholder="The Announcement | 2026-07-15 | https://x.com/...&#10;The Shack Owner's Story | coming soon">${esc(v.story)}</textarea><span class="hint">One post per line: title | date (YYYY-MM-DD) or "coming soon" | link. A post with a date counts as done. The public report shows only "Post 1 of 4".</span></label>
       <label class="fld wide">Note (public)<input type="text" name="note" maxlength="200" value="${esc(v.note)}" placeholder="e.g. Reach is added four weeks after posting."></label>
       <label class="fld">Photo posted on<input type="date" name="photo_on" value="${esc(v.photo_on)}"></label>
       <label class="fld wide">Photo post on X<input type="url" name="photo_x_url" value="${esc(v.photo_x_url)}" placeholder="https://x.com/BitcoinEkasi/status/…"></label>
@@ -1091,7 +1098,9 @@ pages.video = (id, params) => {
     </form>`);
   const n = x => x === "" ? null : Number(x);
   bindForm("ps_partner_posts", v, f => ({sponsor_id: v.sponsor_id, video_on: f.video_on, coming_soon: !!f.coming_soon, video_x_url: f.video_x_url,
-    video_nostr_url: f.video_nostr_url, photo_on: f.photo_on, photo_x_url: f.photo_x_url, photo_nostr_url: f.photo_nostr_url, impressions: n(f.impressions), views: n(f.views), note: f.note}),
+    video_nostr_url: f.video_nostr_url, photo_on: f.photo_on, photo_x_url: f.photo_x_url, photo_nostr_url: f.photo_nostr_url, impressions: n(f.impressions), views: n(f.views), note: f.note,
+    engagements: n(f.engagements), likes: n(f.likes), reposts: n(f.reposts), replies: n(f.replies), bookmarks: n(f.bookmarks), profile_visits: n(f.profile_visits),
+    new_followers: n(f.new_followers), engagement_rate: n(f.engagement_rate), view_rate: n(f.view_rate), reach_context: f.reach_context, story: f.story}),
     "#/sponsor/" + v.sponsor_id, "#/sponsor/" + v.sponsor_id, "Delete this video post? The report goes back to the draft's text.");
 };
 

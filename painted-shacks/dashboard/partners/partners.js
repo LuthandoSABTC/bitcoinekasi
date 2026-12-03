@@ -75,6 +75,17 @@
       $("r-imp").textContent = v.impressions != null ? n(v.impressions) : "Soon";
       $("r-views").textContent = v.views != null ? n(v.views) : "Soon";
       $("r-note").textContent = v.note || "Reach is added about four weeks after posting. Only you see these numbers.";
+      const M = v.more || {}, pct = x => (Math.round(x * 10) / 10) + "%";
+      const more = [["Engagements", M.engagements, n], ["Likes", M.likes, n], ["Reposts", M.reposts, n], ["Replies", M.replies, n], ["Bookmarks", M.bookmarks, n],
+        ["Engagement rate", M.engagement_rate, pct], ["Pressed play", M.view_rate, pct], ["Profile visits", M.profile_visits, n], ["New followers", M.new_followers, n]]
+        .filter(([, x]) => x != null);
+      $("r-more").hidden = !more.length;
+      $("r-more").innerHTML = more.map(([k, x, f]) => '<div class="stat"><div class="k">' + k + '</div><div class="v">' + esc(f(x)) + "</div></div>").join("");
+      $("r-context").hidden = !v.context; $("r-context").textContent = v.context || "";
+      const S = v.story || [];
+      $("r-story").hidden = !S.length;
+      $("r-story-list").innerHTML = S.map((x, i) => "<li style=\"margin:4px 0\"><b>Post " + (i + 1) + ": " + esc(x.title) + "</b> · " +
+        (x.done ? "posted " + esc(day(x.date)) : esc(x.when)) + (x.url ? ' · <a href="' + esc(x.url) + '" target="_blank" rel="noopener">View ↗</a>' : "") + "</li>").join("");
     }
     draw();
     $("view").setAttribute("aria-busy", "false");

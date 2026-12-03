@@ -33,6 +33,7 @@ a{color:inherit;text-underline-offset:3px}
 h1{font:400 clamp(30px,6vw,42px)/1.15 var(--serif);margin:14px 0 10px}
 .desc{color:var(--ink2);margin:0 0 18px;max-width:62ch}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.stats.more{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stats.more .v{font-size:20px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:0 0 20px}
 .stat .k{font-size:12px;color:var(--ink2)}.stat .v{font:400 34px/1.1 var(--serif);margin:6px 0 2px;font-variant-numeric:tabular-nums}
 .login{max-width:380px;margin:40px auto 0;display:grid;gap:12px}
@@ -98,6 +99,9 @@ tr.mine td{background:var(--brand-soft)}
         <div class="stat"><div class="k">Impressions on X</div><div class="v" id="r-imp">–</div></div>
         <div class="stat"><div class="k">Video views</div><div class="v" id="r-views">–</div></div>
       </div>
+      <div class="stats more" id="r-more" style="margin-top:8px" hidden></div>
+      <p id="r-context" style="margin:10px 0 0" hidden></p>
+      <div id="r-story" hidden><h3 style="margin:16px 0 6px;font-size:16px">Your storytelling series</h3><ul id="r-story-list" style="margin:0;padding-left:0;list-style:none"></ul></div>
       <p class="note" id="r-note"></p>
     </div>
     <div class="toolbar" role="group" aria-label="Show">
