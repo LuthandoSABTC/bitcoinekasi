@@ -73,7 +73,7 @@
     // Walls: real groups from the app, plus "Payment pending" and "Under review" (each only when typed in admin).
     const extra = [[R.pending_walls, R.pending_note, D.walls[0], false], [R.review_walls, R.review_note, D.walls[1], false]]
       .map(([count, note, dw, useDraft]) => (count == null ? (useDraft ? { ...dw, draft: true } : null) : { ...dw, count, desc: note || dw.desc })).filter(w => w && w.count);
-    // Logo groups, the same as the live view's "Logos on the walls" (Luthando, 2 Dec 2026): paid partners, thank-you walls,
+    // Logo groups, as Luthando set them (2 Dec 2026): paid partners, thank-you walls,
     // Bitcoin Ekasi, and every other logo. Each row shows how many walls and the logos as chips.
     const THANKS = /^(adopting bitcoin|bitrefill|live from bitcoin beach|machankura|bitcoin beach)$/i;
     const EKASI = /^(casper|caspei|mural)$/i; // graffiti Bitcoin Ekasi paid an artist to paint

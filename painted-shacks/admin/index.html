@@ -339,7 +339,7 @@ pages.home = () => {
       <p style="margin:0"><b>${inspectedMonth}</b> shack${inspectedMonth === 1 ? "" : "s"} inspected this month. ${(cache.inspections || []).length} inspections in total.
       <a href="/inspect/">Open the inspector app</a> · <a href="#/settings">Add an admin or inspector</a></p></div>
     <div class="card"><h2>Public dashboard</h2>
-      <p style="margin:0">Live totals for everyone at <a href="/dashboard/" target="_blank" rel="noopener">${esc(location.host)}/dashboard</a>. It shows shack numbers, never owner names or phone numbers. An owner's Lightning address shows once they have finished a lesson, unless you untick it on the owner's page. <a href="#/sections">Sections and map</a> · <a href="#/report">Public report: costs, agreements and more</a></p></div>
+      <p style="margin:0">Live totals for everyone at <a href="/dashboard/" target="_blank" rel="noopener">${esc(location.host)}/dashboard</a>. It shows shack numbers, never owner names or phone numbers. An owner's Lightning address shows once they have finished a lesson, unless you untick it on the owner's page. <a href="#/sections">Sections</a> · <a href="#/report">Public report: costs, agreements and more</a></p></div>
     ${upcoming ? `<div class="card"><h2>Next sponsor renewal</h2><p style="margin:0"><b>${esc(sponsorName(upcoming.sponsor_id))}</b> on ${fmtDate(upcoming.renews_on)} <span class="muted">(${fmtSats(upcoming.amount_sats)} sats last time)</span></p></div>` : ""}
   `);
 };
@@ -370,7 +370,7 @@ pages.shacks = params => {
     $("#count").textContent = `${rows.length} of ${cache.ps_shacks.length}`;
   };
   shell("shacks", `
-    <div class="head"><div><h1>Shacks</h1><p class="sub" id="count"></p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="#/sections">Sections and map</a><a class="btn" href="#/shack/new">Add shack</a></div></div>
+    <div class="head"><div><h1>Shacks</h1><p class="sub" id="count"></p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="#/sections">Sections</a><a class="btn" href="#/shack/new">Add shack</a></div></div>
     <div class="toolbar"><input type="search" id="q" placeholder="Search number, logo, owner, address" value="${esc(shackQuery)}" aria-label="Search shacks"></div>
     <div class="chips" style="margin-bottom:12px" role="group" aria-label="Filter">${filters.map(([k, l]) => `<button class="chip" data-f="${k}" aria-pressed="${shackFilter === k}">${l}</button>`).join("")}</div>
     <div class="list" id="rows"></div>`);
@@ -426,7 +426,7 @@ pages.shack = id => {
   }), r => "#/shack/" + r.id, "#/shacks", `Delete shack ${s.shack_no}? This cannot be undone.`);
 };
 
-/* ---------- Logo picture: one per sponsor, shown next to the logo name on the public report and live view */
+/* ---------- Logo picture: one per sponsor, shown next to the logo name on the public report */
 // Shrinks in the browser (longest side 480 px). PNG keeps a see-through background; a JPEG stays JPEG. SVG becomes PNG.
 async function shrinkLogo(file, max = 480) {
   const url = URL.createObjectURL(file);
@@ -446,7 +446,7 @@ async function drawLogoPic(s) {
   try { cur = (await call("GET", "/api/sponsor-logos")).find(l => l.sponsor_id === s.id) || null; }
   catch (err) { box.innerHTML = `<h2>Logo picture</h2><p class="muted">${esc(friendlyError(err))}</p>`; return; }
   box.innerHTML = `<h2>Logo picture</h2>
-    <p class="sub">Shown next to ${esc(s.name)} on the public report and the live view. PNG with a see-through background looks best; JPEG and SVG work too.</p>
+    <p class="sub">Shown next to ${esc(s.name)} on the public report. PNG with a see-through background looks best; JPEG and SVG work too.</p>
     ${cur ? `<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><img src="/api/public/logo/${esc(cur.id)}.${cur.type === "image/png" ? "png" : "jpg"}" alt="${esc(s.name)} logo" style="max-width:220px;max-height:90px;padding:10px;border-radius:10px;background:#fff;border:1px solid var(--line)">
       <button class="btn danger small" type="button" id="lgremove">Remove</button></div>` : `<p class="muted">No logo picture yet.</p>`}
     <div class="actions" style="margin-top:12px"><label class="btn ghost small" style="cursor:pointer">${cur ? "Upload a different logo" : "Upload a logo"}<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" id="lgfile" hidden></label></div>`;
@@ -905,14 +905,13 @@ pages.sections = async () => {
       <div class="actions" style="margin:0"><button class="btn ghost small" type="button" data-del>Remove</button></div></div>`;
   shell("shacks", `
     <a class="back" href="#/shacks">${I.back}Shacks</a>
-    <div class="head"><div><h1>Sections and map</h1><p class="sub">What the public dashboard shows at <a href="/dashboard/" target="_blank" rel="noopener">${esc(location.host)}/dashboard</a></p></div></div>
+    <div class="head"><div><h1>Sections</h1><p class="sub">The sections of JCC Camp. Paid partners see each wall's section on their private page.</p></div></div>
     <form class="card f" id="mapf">
-      <h2>Map on the public dashboard</h2>
-      <p class="muted" style="margin:0">Each section shows as a circle on a satellite map, with a link to Google Maps. Single homes are never shown.
-        To find a place: open Google Maps, press and hold on the middle of the section, and copy the two numbers that appear (like -34.1712, 22.1034). You can also paste a Google Maps link.</p>
+      <h2>Section names</h2>
+      <p class="muted" style="margin:0">The places were for the live map, which has been removed from the public pages (4 Dec 2026). You can leave them as they are.</p>
       <label class="fld">Place name<input type="text" name="place_name" maxlength="80" required value="${esc(mapCfg.place_name)}"></label>
       <div id="secrows" style="display:grid;gap:12px">${mapCfg.sections.map(secRow).join("")}</div>
-      <div class="actions"><button class="btn ghost" type="button" id="addsec">Add section</button><button class="btn" type="submit">Save map</button></div>
+      <div class="actions"><button class="btn ghost" type="button" id="addsec">Add section</button><button class="btn" type="submit">Save names</button></div>
       ${mapCfg.updated_by ? `<p class="hint" style="margin:0">Last changed by ${esc(mapCfg.updated_by)}${mapCfg.updated_at ? " on " + fmtDate(mapCfg.updated_at.slice(0, 10)) : ""}.</p>` : ""}
     </form>
     <form class="card f" id="areaf">

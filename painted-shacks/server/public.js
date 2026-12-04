@@ -163,7 +163,7 @@ function init({ db, pay, learn, send, Bad }) {
       if (s.sponsor_kind === "bitcoin_ekasi") return "ekasi";
       return { paying: "paid", ongoing_in_kind: "in_kind", lapsed: "renewal" }[s.sponsor_status] || "thanks";
     };
-    // Logos on the walls (live view), each with what kind of wall it is, so thank-you walls are never called sponsors.
+    // Logos on the walls, each with what kind of wall it is, so thank-you walls are never called sponsors.
     const sponsorWalls = new Map();
     for (const s of shacks) {
       const kind = wallKind(s);
@@ -227,7 +227,7 @@ function init({ db, pay, learn, send, Bad }) {
     const hasClean = !!db.prepare("select 1 from pragma_table_info('inspections') where name = 'clean'").get();
     const yearInsp = db.prepare(`select shack_id, ${hasClean ? "clean" : "null as clean"} from inspections where inspected_on like ?`).all(year + "-%")
       .filter(i => shackById.has(i.shack_id));
-    // Every check counts in the total (so it matches the live view). Passed / not passed only where the cleaning question was answered.
+    // Every check counts in the total (so the numbers agree). Passed / not passed only where the cleaning question was answered.
     const inspections = { total: yearInsp.length, passed: yearInsp.filter(i => i.clean === "yes").length,
       not_passed: yearInsp.filter(i => i.clean && i.clean !== "yes").length, no_clean_answer: yearInsp.filter(i => !i.clean).length,
       shacks: new Set(yearInsp.map(i => i.shack_id)).size,

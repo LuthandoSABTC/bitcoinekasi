@@ -181,7 +181,7 @@ async function handle(req, res) {
   const method = req.method;
 
   // Public wall photo (report's Photos section). Only photos an admin chose for a shack; random id, never a family name.
-  // Public sponsor logo picture (uploaded in admin), shown next to the logo name on the report and live view.
+  // Public sponsor logo picture (uploaded in admin), shown next to the logo name on the report.
   const lg = p.match(/^\/api\/public\/logo\/([\w-]{8,64})\.(png|jpg)$/);
   if (lg && (method === "GET" || method === "HEAD")) {
     const row = db.prepare("select file, type from sponsor_logos where id = ?").get(lg[1]);
