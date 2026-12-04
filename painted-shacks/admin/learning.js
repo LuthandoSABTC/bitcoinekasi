@@ -87,9 +87,6 @@
           <label class="fld wide">PDF<input type="file" name="pdf" accept="application/pdf" multiple required></label>
           <div class="actions"><button class="btn" type="submit">Upload PDF</button><span class="muted" id="vpdfprog" style="font-size:13px"></span></div></form>
       </div>
-      <div class="card" style="margin-top:16px"><h2>Given to owners</h2>${d.given.length ? `<div class="scroll"><table class="t"><thead><tr><th>Owner</th><th>Voucher</th><th>When</th></tr></thead><tbody>
-        ${d.given.map(v => `<tr><td><a href="#/owner/${esc(v.owner_id || "")}">${esc(v.owner_name || "Name not added yet")}</a><div class="muted" style="font-size:12px">${shack(v)}</div></td><td>${what(v)}</td><td>${esc(when(v.given_at))}</td></tr>`).join("")}
-        </tbody></table></div>` : '<p class="muted" style="margin:0">No vouchers given yet.</p>'}</div>
       <div class="card" style="margin-top:16px"><h2>Orders</h2>${d.orders.length ? `<div class="scroll"><table class="t"><thead><tr><th>Owner</th><th class="r">Vouchers</th><th class="r">Sats</th><th>Status</th><th>Made</th></tr></thead><tbody>
         ${d.orders.map(o => `<tr><td>${esc(o.owner_name || "Name not added yet")}<div class="muted" style="font-size:12px">${shack(o)}</div></td><td class="r num">${o.count}</td><td class="r num">${fmtSats(o.amount_sats)}</td>
           <td><span class="pill ${ORD[o.status][1]}">${ORD[o.status][0]}</span>${o.paid_at ? ` <span class="muted" style="font-size:12px">${esc(when(o.paid_at))}</span>` : ""}
