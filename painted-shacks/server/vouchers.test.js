@@ -150,6 +150,7 @@ test("an unpaid invoice runs out and its vouchers go back; files download only f
   assert.equal((await api("o1", "GET", "/api/learn/me")).data.data_shop.available, 0);
   const d = (await api("admin", "GET", "/api/data-vouchers")).data;
   assert.equal(d.given.length, 4); assert.equal(d.orders.filter(o => o.status === "expired").length, 1);
+  assert.equal(d.counts.given, 4); assert.equal(d.counts.total, d.counts.stock + d.counts.held + 4); assert.equal(d.counts.paid_orders, 2); assert.ok(d.counts.sats_received > 0);
   assert.equal((await api("admin", "DELETE", `/api/data-vouchers/${file.id}`)).status, 400, "given vouchers can't be removed");
 });
 

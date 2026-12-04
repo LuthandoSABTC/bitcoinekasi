@@ -76,9 +76,11 @@
           : D.verify_links === false ? "The app checks payments with the Blink key. If an order stays on \"Waiting\" after the owner paid, check the wallet and press <b>Mark paid</b>."
           : "The app sees each payment and gives the vouchers by itself. If one ever stays on \"Waiting\" after the owner paid, press <b>Mark paid</b>."}</div>`}
       <div class="stats" style="margin-bottom:16px">
-        <div class="stat hero"><span class="lbl">In stock</span><span class="val">${c.stock}</span><span style="font-size:13px">${S ? `${fmtSats(S.voucher_sats)} sats each` : ""}</span></div>
-        <div class="stat"><span class="lbl">Waiting for payment</span><span class="val">${c.held}</span></div>
-        <div class="stat"><span class="lbl">Given to owners</span><span class="val">${c.given}</span></div></div>
+        <div class="stat"><span class="lbl">Total vouchers added</span><span class="val">${c.total}</span><span class="muted" style="font-size:13px">all codes and files so far</span></div>
+        <div class="stat hero"><span class="lbl">In stock (we still have)</span><span class="val">${c.stock}</span><span style="font-size:13px">${S ? `${fmtSats(S.voucher_sats)} sats each` : ""}</span></div>
+        <div class="stat"><span class="lbl">Bought by owners</span><span class="val">${c.given}</span><span class="muted" style="font-size:13px">in ${c.paid_orders} paid order${c.paid_orders === 1 ? "" : "s"}</span></div>
+        <div class="stat"><span class="lbl">Waiting for payment</span><span class="val">${c.held}</span><span class="muted" style="font-size:13px">held for open invoices</span></div>
+        <div class="stat"><span class="lbl">Sats received</span><span class="val">${fmtSats(c.sats_received)}</span><span class="muted" style="font-size:13px">from paid orders</span></div></div>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
         <form class="card f" id="vcodes"><h2>Add voucher codes</h2>
           <label class="fld wide">Codes, one per line<textarea name="codes" style="min-height:140px;font-family:var(--mono)" placeholder="1234 5678 9012\n2345 6789 0123"></textarea></label>

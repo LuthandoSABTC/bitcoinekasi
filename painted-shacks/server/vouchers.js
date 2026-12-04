@@ -195,7 +195,10 @@ function init(ctx) {
       // Can the app see payments by itself? Yes when the address gives check links, or with the Blink key.
       const last = db.prepare("select verify_url from data_orders order by created_at desc limit 1").get();
       const detect = { verify_links: last ? !!last.verify_url : null, blink_key: blink.configured() };
-      return send(res, 200, { settings: shopInfo(), detect, counts: { stock: counts.stock || 0, held: counts.held || 0, given: counts.given || 0 },
+      const paid = db.prepare("select count(*) n, coalesce(sum(amount_sats), 0) sats from data_orders where status = 'paid'").get();
+      const n = { stock: counts.stock || 0, held: counts.held || 0, given: counts.given || 0 };
+      return send(res, 200, { settings: shopInfo(), detect,
+        counts: { ...n, total: n.stock + n.held + n.given, paid_orders: paid.n, sats_received: paid.sats },
         stock: db.prepare("select id, code, file_name, file_type, created_at, added_by from data_vouchers where status = 'stock' order by created_at, rowid limit 500").all(),
         given: db.prepare(`select v.id, v.code, v.file_name, v.file_type, v.given_at, v.order_id, o.full_name owner_name, v.owner_id,
             (select min(shack_no) from shacks where owner_id = v.owner_id) shack_no
