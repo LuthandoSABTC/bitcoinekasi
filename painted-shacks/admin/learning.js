@@ -64,7 +64,7 @@
   // SateNet data vouchers: the stock owners buy from in the owner app, and who got which one.
   async function vouchersTab(tabBar) {
     const d = await call("GET", "/api/data-vouchers");
-    const c = d.counts, S = d.settings, B = d.blink;
+    const c = d.counts, S = d.settings, D = d.detect;
     const shack = r => r.shack_no ? `Shack ${r.shack_no}` : "";
     const what = v => v.code ? `<span class="mono">${esc(v.code)}</span>` : `<a href="/api/data-vouchers/${esc(v.id)}/file">📄 ${esc(v.file_name || "voucher file")}</a>`;
     const ORD = { pending: ["Waiting for payment", "p-or"], paid: ["Paid", "p-good"], expired: ["Not paid (ran out)", ""] };
@@ -72,9 +72,9 @@
       <div class="head"><div><h1>Learning</h1><p class="sub">SateNet data vouchers owners buy with sats in the owner app ("Buy data"). Paid vouchers go to the owner straight away.</p></div></div>
       ${tabBar}
       ${!S ? '<div class="note" style="margin-bottom:16px">Buy data is switched off. Set the "Buy data: pay to" address in Quiz settings.</div>'
-        : !B.configured ? '<div class="note" style="margin-bottom:16px">The Blink key is not on the server, so owners pay the Lightning address by hand and you send vouchers yourself. With the key, the app makes an invoice and hands out vouchers by itself.</div>'
-        : B.error ? `<div class="note" style="margin-bottom:16px">Blink: ${esc(B.error)}</div>`
-        : B.can_receive === false ? '<div class="note" style="margin-bottom:16px">The Blink key can\'t make invoices (it needs the <b>Receive</b> permission). Make a new key in the Blink dashboard with Read, Receive and Write, and put it on the server.</div>' : ""}
+        : `<div class="note" style="margin-bottom:16px">Owners pay <b>${esc(S.address)}</b>. ${D.verify_links === false && !D.blink_key ? "This wallet doesn't tell the app when an invoice is paid, so check the wallet and press <b>Mark paid</b> on the order."
+          : D.verify_links === false ? "The app checks payments with the Blink key. If an order stays on \"Waiting\" after the owner paid, check the wallet and press <b>Mark paid</b>."
+          : "The app sees each payment and gives the vouchers by itself. If one ever stays on \"Waiting\" after the owner paid, press <b>Mark paid</b>."}</div>`}
       <div class="stats" style="margin-bottom:16px">
         <div class="stat hero"><span class="lbl">In stock</span><span class="val">${c.stock}</span><span style="font-size:13px">${S ? `${fmtSats(S.voucher_sats)} sats each` : ""}</span></div>
         <div class="stat"><span class="lbl">Waiting for payment</span><span class="val">${c.held}</span></div>
@@ -93,7 +93,9 @@
         </tbody></table></div>` : '<p class="muted" style="margin:0">No vouchers given yet.</p>'}</div>
       <div class="card" style="margin-top:16px"><h2>Orders</h2>${d.orders.length ? `<div class="scroll"><table class="t"><thead><tr><th>Owner</th><th class="r">Vouchers</th><th class="r">Sats</th><th>Status</th><th>Made</th></tr></thead><tbody>
         ${d.orders.map(o => `<tr><td>${esc(o.owner_name || "Name not added yet")}<div class="muted" style="font-size:12px">${shack(o)}</div></td><td class="r num">${o.count}</td><td class="r num">${fmtSats(o.amount_sats)}</td>
-          <td><span class="pill ${ORD[o.status][1]}">${ORD[o.status][0]}</span>${o.paid_at ? ` <span class="muted" style="font-size:12px">${esc(when(o.paid_at))}</span>` : ""}</td><td>${esc(when(o.created_at))}</td></tr>`).join("")}
+          <td><span class="pill ${ORD[o.status][1]}">${ORD[o.status][0]}</span>${o.paid_at ? ` <span class="muted" style="font-size:12px">${esc(when(o.paid_at))}</span>` : ""}
+            ${o.status === "paid" && o.given < o.count ? ` <span class="pill p-bad">${o.given} of ${o.count} given: out of stock, add vouchers and give by hand</span>` : ""}
+            ${o.status !== "paid" ? ` <button class="btn ghost small" type="button" data-opaid="${esc(o.id)}" data-osats="${o.amount_sats}">Mark paid</button>` : ""}</td><td>${esc(when(o.created_at))}</td></tr>`).join("")}
         </tbody></table></div>` : '<p class="muted" style="margin:0">No orders yet.</p>'}</div>
       <div class="card" style="margin-top:16px"><h2>In stock</h2>${d.stock.length ? `<div class="list">${d.stock.map(v => `<div class="item"><div class="main"><b>${what(v)}</b><small>Added ${esc(when(v.created_at))}${v.added_by ? " by " + esc(v.added_by) : ""}</small></div>
           <div class="end"><button class="btn danger small" type="button" data-vdel="${esc(v.id)}">Remove</button></div></div>`).join("")}</div>` : '<p class="muted" style="margin:0">No vouchers in stock. Owners see "No vouchers right now".</p>'}</div>`;
@@ -116,6 +118,11 @@
       }
       toast(`Added ${added} voucher file${added === 1 ? "" : "s"}${skipped ? `, ${skipped} already in the list` : ""}.`); route();
     });
+    document.querySelectorAll("[data-opaid]").forEach(b => b.addEventListener("click", async () => {
+      if (!confirm(`Only do this if you can see ${fmtSats(b.dataset.osats)} sats from this owner in the wallet. Give them their vouchers now?`)) return;
+      try { const r = await call("POST", `/api/data-vouchers/orders/${b.dataset.opaid}/paid`, {}); toast(r.short ? `Given ${r.given}. ${r.short} short: the stock is empty.` : `Given ${r.given} voucher${r.given === 1 ? "" : "s"}.`); route(); }
+      catch (err) { toast(friendlyError(err), true); }
+    }));
     document.querySelectorAll("[data-vdel]").forEach(b => b.addEventListener("click", async () => {
       if (!confirm("Take this voucher out of the stock? Owners won't get it.")) return;
       try { await call("DELETE", "/api/data-vouchers/" + b.dataset.vdel); route(); } catch (err) { toast(friendlyError(err), true); }
@@ -252,7 +259,7 @@
           <label class="fld">Weeks in the course<input type="number" name="total_weeks" min="1" max="104" value="${s.total_weeks}"></label>
           <label class="fld">Course starts on<input type="date" name="start_date" value="${esc(s.start_date || "")}"><span class="hint">Week 1 opens on this day. Leave empty to open now.</span></label>
           <label class="fld">Practice weeks<input type="number" name="demo_weeks" min="0" max="5" value="${s.demo_weeks ?? 2}"><span class="hint">Anyone can try these first weeks from the owner app's sign-in page ("Try a practice lesson"). Nothing is saved and no sats are earned. 0 turns practice off.</span></label>
-          <label class="fld">Buy data: pay to<input type="text" name="data_address" value="${esc(s.data_address || "")}" placeholder="bitcoinekasi@blink.sv"><span class="hint">Owners see a "Buy data" button that opens their wallet to pay this Lightning address for SateNet vouchers. Empty hides the button.</span></label>
+          <label class="fld">Buy data: pay to<input type="text" name="data_address" value="${esc(s.data_address || "")}" placeholder="bitcoinekasi@blink.sv"><span class="hint">Owners buy SateNet vouchers in the app with an invoice from this Lightning address, so the sats land in this wallet. Empty hides the button.</span></label>
           <label class="fld">One data voucher<input type="number" name="data_voucher_sats" min="1" max="100000" value="${s.data_voucher_sats ?? 500}"><span class="hint">Price in sats. Owners only see sats.</span></label>
           <label class="check fld wide"><input type="checkbox" name="one_per_week" ${s.one_per_week ? "checked" : ""}> One new lesson a week (the next lesson opens on the Monday after finishing one)</label>
         </div>

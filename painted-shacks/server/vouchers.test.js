@@ -8,11 +8,33 @@ const os = require("node:os");
 const path = require("node:path");
 const fs = require("node:fs");
 const crypto = require("node:crypto");
+const { CHARSET, polymod, hrpExpand } = require("./lightning");
 
-// A pretend Blink: makes invoices and says whether they were paid.
-const world = { invoices: new Map(), paid: new Set(), noReceive: false };
+// A valid-looking BOLT11 invoice for `sats` with this payment hash.
+function toWords(buf) { let acc = 0, bits = 0; const out = []; for (const b of buf) { acc = (acc << 8) | b; bits += 8; while (bits >= 5) { bits -= 5; out.push((acc >> bits) & 31); } acc &= (1 << bits) - 1; } if (bits) out.push((acc << (5 - bits)) & 31); return out; }
+function makeInvoice(sats, hash) {
+  const hrp = `lnbc${sats * 10}n`;
+  const ts = []; let t = Math.floor(Date.now() / 1000); for (let i = 0; i < 7; i++) { ts.unshift(t & 31); t = Math.floor(t / 32); }
+  const data = [...ts, 1, 1, 20, ...toWords(hash), ...new Array(104).fill(0)];
+  const chk = polymod([...hrpExpand(hrp), ...data, 0, 0, 0, 0, 0, 0]) ^ 1;
+  const sum = []; for (let i = 0; i < 6; i++) sum.push((chk >> (5 * (5 - i))) & 31);
+  return hrp + "1" + [...data, ...sum].map(w => CHARSET[w]).join("");
+}
+
+// A pretend bitcoinekasi@blink.sv (LNURL-pay with LUD-21 verify links) and a pretend Blink API.
+const world = { invoices: new Map(), paid: new Set(), verify: true, keyAccount: true };
+let fakeBase;
 const fake = http.createServer(async (req, res) => {
   const json = o => { res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };
+  const u = new URL(req.url, "http://x");
+  if (u.pathname === "/d/blink.sv/.well-known/lnurlp/bitcoinekasi")
+    return json({ tag: "payRequest", callback: `${fakeBase}/cb`, minSendable: 1000, maxSendable: 1e11, metadata: "[]", commentAllowed: 200 });
+  if (u.pathname === "/cb") {
+    const sats = Number(u.searchParams.get("amount")) / 1000, hash = crypto.randomBytes(32);
+    world.invoices.set(hash.toString("hex"), { amount: sats, memo: u.searchParams.get("comment") });
+    return json({ pr: makeInvoice(sats, hash), routes: [], ...(world.verify ? { verify: `${fakeBase}/verify/${hash.toString("hex")}` } : {}) });
+  }
+  if (u.pathname.startsWith("/verify/")) return json({ status: "OK", settled: world.paid.has(u.pathname.slice(8)), preimage: null, pr: "x" });
   let body = ""; for await (const c of req) body += c;
   const { query, variables } = JSON.parse(body);
   if (/authorization/.test(query)) return json({ data: { authorization: { scopes: world.noReceive ? ["READ", "WRITE"] : ["READ", "RECEIVE", "WRITE"] },
@@ -23,7 +45,7 @@ const fake = http.createServer(async (req, res) => {
     return json({ data: { lnInvoiceCreate: { invoice: { paymentRequest: pr, paymentHash: hash, satoshis: variables.input.amount }, errors: [] } } });
   }
   if (/transactionsByPaymentHash/.test(query))
-    return json({ data: { me: { defaultAccount: { walletById: { transactionsByPaymentHash: world.paid.has(variables.h) ? [{ id: "t1", status: "SUCCESS", direction: "RECEIVE" }] : [] } } } } });
+    return json({ data: { me: { defaultAccount: { walletById: { transactionsByPaymentHash: world.keyAccount && world.paid.has(variables.h) ? [{ id: "t1", status: "SUCCESS", direction: "RECEIVE" }] : [] } } } } });
   json({ errors: [{ message: "unknown" }] });
 });
 
@@ -41,9 +63,10 @@ const q = sql => app.db.prepare(sql);
 
 test.before(async () => {
   await new Promise(r => fake.listen(0, "127.0.0.1", r));
+  fakeBase = `http://127.0.0.1:${fake.address().port}`;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ps-vouch-"));
   Object.assign(process.env, { DB_PATH: path.join(dir, "t.db"), COOKIE_SECURE: "0", VOUCHER_DIR: path.join(dir, "v"),
-    BLINK_API_URL: `http://127.0.0.1:${fake.address().port}/graphql`, BLINK_API_KEY: "test-key" });
+    BLINK_API_URL: `${fakeBase}/graphql`, BLINK_API_KEY: "test-key", LNURL_ALLOW_LOCAL: "1", LNURL_TEST_BASE: `${fakeBase}/d/{domain}` });
   app = require("./server");
   server = http.createServer(async (req, res) => {
     try { await app.handle(req, res); }
@@ -77,7 +100,7 @@ test("admins stock vouchers: codes (no doubles) and one file per voucher", async
   assert.equal((await api("admin", "PUT", "/api/data-vouchers/file", Buffer.alloc(300, 1), { "Content-Type": "application/pdf" })).status, 415);
   assert.equal((await api("o1", "GET", "/api/data-vouchers")).status, 401, "owners can't see the stock");
   const d = (await api("admin", "GET", "/api/data-vouchers")).data;
-  assert.equal(d.counts.stock, 4); assert.equal(d.blink.can_receive, true);
+  assert.equal(d.counts.stock, 4);
   assert.equal((await api("o1", "GET", "/api/learn/me")).data.data_shop.available, 4);
 });
 
@@ -85,9 +108,10 @@ test("an owner buys vouchers: invoice, vouchers held, paid vouchers become their
   let r = await api("o1", "POST", "/api/learn/data/orders", { count: 9 });
   assert.equal(r.status, 400);
   r = await api("o1", "POST", "/api/learn/data/orders", { count: 2 });
-  assert.equal(r.status, 200); assert.equal(r.data.amount_sats, 1000); assert.match(r.data.payment_request, /^lnbc/);
+  assert.equal(r.status, 200); assert.equal(r.data.amount_sats, 1000); assert.match(r.data.payment_request, /^lnbc10000n1/);
   const order = r.data, hash = q("select payment_hash from data_orders where id = ?").get(order.id).payment_hash;
-  assert.match(world.invoices.get(hash).memo, /SateNet data x2 · Shack 7/);
+  assert.match(world.invoices.get(hash).memo, /SateNet data x2 · Shack 7/, "the invoice comes from bitcoinekasi@blink.sv, with the shack in the note");
+  world.keyAccount = false;   // the Blink key can't see this wallet: only the address's own check link can
   assert.equal((await api("o1", "POST", "/api/learn/data/orders", { count: 1 })).data.id, order.id, "one open order at a time");
   // Owner 2 can only get what isn't held for owner 1.
   assert.equal((await api("o2", "GET", "/api/learn/me")).data.data_shop.available, 2);
@@ -102,6 +126,7 @@ test("an owner buys vouchers: invoice, vouchers held, paid vouchers become their
   assert.equal(mine.vouchers.length, 2); assert.equal(mine.open, null);
   assert.equal((await api("o2", "GET", "/api/learn/data")).data.vouchers.length, 0);
   assert.equal(q("select count(*) n from data_vouchers where status = 'given' and owner_id = 'own00001'").get().n, 2);
+  world.keyAccount = true;
 });
 
 test("an unpaid invoice runs out and its vouchers go back; files download only for their owner", async () => {
@@ -126,4 +151,25 @@ test("an unpaid invoice runs out and its vouchers go back; files download only f
   const d = (await api("admin", "GET", "/api/data-vouchers")).data;
   assert.equal(d.given.length, 4); assert.equal(d.orders.filter(o => o.status === "expired").length, 1);
   assert.equal((await api("admin", "DELETE", `/api/data-vouchers/${file.id}`)).status, 400, "given vouchers can't be removed");
+});
+
+test("no check link: the Blink key sees the payment; failing that an admin marks it paid, also after it ran out", async () => {
+  world.verify = false;
+  await api("admin", "POST", "/api/data-vouchers/codes", { codes: "D1\nD2\nD3" });
+  let r = await api("o1", "POST", "/api/learn/data/orders", { count: 1 });
+  world.paid.add(q("select payment_hash from data_orders where id = ?").get(r.data.id).payment_hash);
+  assert.equal((await api("o1", "GET", `/api/learn/data/orders/${r.data.id}`)).data.status, "paid", "found with the Blink key");
+  world.keyAccount = false;
+  r = await api("o1", "POST", "/api/learn/data/orders", { count: 2 });
+  const id = r.data.id;
+  world.paid.add(q("select payment_hash from data_orders where id = ?").get(id).payment_hash);
+  assert.equal((await api("o1", "GET", `/api/learn/data/orders/${id}`)).data.status, "pending", "nobody can see it");
+  q("update data_orders set expires_at = '2020-01-01T00:00:00Z' where id = ?").run(id);
+  assert.equal((await api("o1", "GET", `/api/learn/data/orders/${id}`)).data.status, "expired");
+  assert.equal((await api("o1", "POST", `/api/data-vouchers/orders/${id}/paid`, {})).status, 401, "owners can't mark paid");
+  r = await api("admin", "POST", `/api/data-vouchers/orders/${id}/paid`, {});
+  assert.equal(r.status, 200); assert.equal(r.data.given, 2); assert.equal(r.data.short, 0);
+  assert.deepEqual((await api("o1", "GET", `/api/learn/data/orders/${id}`)).data.vouchers.map(v => v.code), ["D2", "D3"]);
+  assert.equal((await api("admin", "POST", `/api/data-vouchers/orders/${id}/paid`, {})).status, 400);
+  world.keyAccount = true; world.verify = true;
 });

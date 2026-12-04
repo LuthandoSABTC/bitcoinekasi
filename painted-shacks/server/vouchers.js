@@ -2,9 +2,12 @@
 //
 // How it works:
 //  * An admin adds vouchers to the stock: codes typed or pasted (one per line), or files (one PDF or picture per voucher).
-//  * An owner picks how many. The server makes a Lightning invoice on Bitcoin Ekasi's Blink wallet and holds that many
+//  * An owner picks how many. The server asks Bitcoin Ekasi's Lightning address (bitcoinekasi@blink.sv, set in the
+//    learning settings) for an invoice, so the sats land in that wallet. It holds that many
 //    vouchers for the owner while the invoice is open (15 minutes), so two owners never get the same voucher.
-//  * When Blink says the invoice is paid, the held vouchers become the owner's. The owner app shows them under
+//  * When the invoice is paid, the held vouchers become the owner's. "Paid" comes from the address's own check link
+//    (LUD-21 verify, no key needed), else from the Blink key (works when that key is for the same Blink account),
+//    else an admin presses "Mark paid". The owner app shows them under
 //    "My vouchers" (code to copy, or file to download). Unpaid invoices run out and the vouchers go back to the stock.
 //  * Paid orders are checked when the owner's phone asks, and every minute on the server, so closing the app is fine.
 //  * Admins see the stock, every order and who got which voucher. An owner only ever sees their own vouchers.
@@ -13,6 +16,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const blink = require("./blink");
+const ln = require("./lightning");
 
 const INVOICE_MINUTES = 15;
 const MAX_PER_ORDER = 4;
@@ -32,6 +36,7 @@ function init(ctx) {
       amount_sats     integer not null check (amount_sats > 0),
       payment_request text not null,
       payment_hash    text not null unique,
+      verify_url      text,
       status          text not null default 'pending' check (status in ('pending','paid','expired')),
       expires_at      text not null,
       paid_at         text,
@@ -56,13 +61,16 @@ function init(ctx) {
     create index if not exists data_vouchers_status_idx on data_vouchers(status, created_at);
     create index if not exists data_vouchers_owner_idx on data_vouchers(owner_id);
   `);
+  // 2026-12-04: invoices now come from the Lightning address itself; keep its "was it paid?" link (LUD-21).
+  if (!db.prepare("select 1 from pragma_table_info('data_orders') where name = 'verify_url'").get())
+    db.exec("alter table data_orders add column verify_url text");
 
   const stock = () => db.prepare("select count(*) n from data_vouchers where status = 'stock'").get().n;
   // What the owner app needs to show the "Buy data" page.
   function shopInfo() {
     const s = settings();
     if (!s.data_address) return null;
-    const auto = blink.configured();
+    const auto = true;
     return { address: s.data_address, voucher_sats: s.data_voucher_sats,
              auto, available: auto ? Math.min(stock(), MAX_PER_ORDER) : null };
   }
@@ -71,41 +79,55 @@ function init(ctx) {
   async function createOrder(owner, count) {
     const s = settings();
     if (!s.data_address) throw new Bad("Buying data is switched off.", 404);
-    if (!blink.configured()) throw new Bad("Buying data in the app is not ready yet. / Akukalungi.", 409);
     if (!Number.isInteger(count) || count < 1 || count > MAX_PER_ORDER) throw new Bad(`Choose 1 to ${MAX_PER_ORDER} vouchers.`);
     const open = db.prepare("select * from data_orders where owner_id = ? and status = 'pending' and expires_at > ?").get(owner.id, now());
     if (open) return orderView(open);   // one open order at a time: show the same invoice again
     if (stock() < count) throw new Bad("There are not enough vouchers right now. Try fewer, or try later. / Azaneli iivawutsha ngoku.", 409);
     const amount = count * s.data_voucher_sats;
-    const inv = await blink.createInvoice(amount, `SateNet data x${count} · ${shackName(owner.id)}`.slice(0, 100), INVOICE_MINUTES);
+    let inv;
+    try { inv = await ln.invoiceFor(s.data_address, amount, `SateNet data x${count} · ${shackName(owner.id)}`); }
+    catch (e) { throw new Bad(`Could not make the invoice right now. Try again soon. / Zama kwakhona. (${e.message})`, 502); }
     const id = crypto.randomUUID();
     tx(() => {
       // Hold the vouchers now, in the same step as the order, so nobody else can get them.
       const free = db.prepare("select id from data_vouchers where status = 'stock' order by created_at, rowid limit ?").all(count);
       if (free.length < count) throw new Bad("There are not enough vouchers right now. Try later. / Azaneli iivawutsha ngoku.", 409);
-      db.prepare("insert into data_orders(id, owner_id, count, amount_sats, payment_request, payment_hash, expires_at) values (?,?,?,?,?,?,?)")
-        .run(id, owner.id, count, amount, inv.payment_request, inv.payment_hash, new Date(Date.now() + INVOICE_MINUTES * 60e3).toISOString());
+      db.prepare("insert into data_orders(id, owner_id, count, amount_sats, payment_request, payment_hash, verify_url, expires_at) values (?,?,?,?,?,?,?,?)")
+        .run(id, owner.id, count, amount, inv.payment_request, inv.payment_hash, inv.verify, new Date(Date.now() + INVOICE_MINUTES * 60e3).toISOString());
       for (const v of free) db.prepare("update data_vouchers set status = 'held', order_id = ? where id = ?").run(id, v.id);
     });
     return orderView(db.prepare("select * from data_orders where id = ?").get(id));
   }
 
-  // Asks Blink whether an open order was paid, and gives the vouchers if so. Safe to call many times.
+  // Was this order's invoice paid? true / false / null (can't tell).
+  async function isPaid(order) {
+    if (order.verify_url) { try { return await ln.verifyPaid(order.verify_url); } catch (e) { /* fall through to the key */ } }
+    if (blink.configured()) { try { return await blink.received(order.payment_hash); } catch (e) { return null; } }
+    return null;
+  }
+  // Gives an order its vouchers: the ones held for it, topped up from the stock if it was paid after it ran out.
+  function give(orderId, by) {
+    return tx(() => {
+      const o = db.prepare("select * from data_orders where id = ?").get(orderId);
+      if (o.status === "paid") return o;
+      const t = now();
+      db.prepare("update data_orders set status = 'paid', paid_at = ? where id = ?").run(t, o.id);
+      db.prepare("update data_vouchers set status = 'given', owner_id = ?, given_at = ? where order_id = ? and status = 'held'").run(o.owner_id, t, o.id);
+      const have = db.prepare("select count(*) n from data_vouchers where order_id = ? and status = 'given'").get(o.id).n;
+      for (const v of db.prepare("select id from data_vouchers where status = 'stock' order by created_at, rowid limit ?").all(Math.max(0, o.count - have)))
+        db.prepare("update data_vouchers set status = 'given', order_id = ?, owner_id = ?, given_at = ? where id = ?").run(o.id, o.owner_id, t, v.id);
+      audit(by || null, "data_orders", o.id, by ? "MARKED_PAID" : "PAID", null, { owner_id: o.owner_id, count: o.count, amount_sats: o.amount_sats });
+      return db.prepare("select * from data_orders where id = ?").get(o.id);
+    });
+  }
+  // Looks at an order: paid -> give the vouchers; open too long and unpaid -> put them back. Safe to call many times.
+  // Orders that ran out are still looked at for 2 days, in case the wallet paid the invoice late.
   async function check(order) {
-    if (order.status !== "pending") return order;
-    let paid = false;
-    try { paid = await blink.received(order.payment_hash); } catch (e) { if (!e.unknown) console.error("voucher check", e.message); }
-    if (paid) {
-      tx(() => {
-        const cur = db.prepare("select status from data_orders where id = ?").get(order.id);
-        if (cur.status !== "pending") return;
-        const t = now();
-        db.prepare("update data_orders set status = 'paid', paid_at = ? where id = ?").run(t, order.id);
-        db.prepare("update data_vouchers set status = 'given', owner_id = ?, given_at = ? where order_id = ? and status = 'held'").run(order.owner_id, t, order.id);
-        audit(null, "data_orders", order.id, "PAID", null, { owner_id: order.owner_id, count: order.count, amount_sats: order.amount_sats });
-      });
-    } else if (order.expires_at < new Date(Date.now() - 5 * 60e3).toISOString()) {
-      // The invoice ran out more than 5 minutes ago and nothing came in: put the vouchers back.
+    if (order.status === "paid") return order;
+    if (order.status === "expired" && order.created_at < new Date(Date.now() - 2 * 864e5).toISOString()) return order;
+    const paid = await isPaid(order);
+    if (paid) return give(order.id);
+    if (order.status === "pending" && order.expires_at < new Date(Date.now() - 5 * 60e3).toISOString()) {
       tx(() => {
         if (db.prepare("select status from data_orders where id = ?").get(order.id).status !== "pending") return;
         db.prepare("update data_orders set status = 'expired' where id = ?").run(order.id);
@@ -115,7 +137,8 @@ function init(ctx) {
     return db.prepare("select * from data_orders where id = ?").get(order.id);
   }
   async function checkAll() {
-    for (const o of db.prepare("select * from data_orders where status = 'pending' order by created_at").all()) await check(o);
+    const since = new Date(Date.now() - 2 * 864e5).toISOString();
+    for (const o of db.prepare("select * from data_orders where status = 'pending' or (status = 'expired' and created_at > ?) order by created_at").all(since)) await check(o);
   }
 
   const voucherView = v => ({ id: v.id, code: v.code, file: !!v.file, file_type: v.file_type, given_at: v.given_at });
@@ -169,14 +192,16 @@ function init(ctx) {
     if (p === "/api/data-vouchers" && method === "GET") {
       await checkAll();
       const counts = Object.fromEntries(db.prepare("select status, count(*) n from data_vouchers group by status").all().map(r => [r.status, r.n]));
-      let blinkState = { configured: blink.configured() };
-      if (blinkState.configured) try { const w = await blink.wallet(); blinkState.can_receive = w.scopes.includes("RECEIVE"); } catch (e) { blinkState.error = e.message; }
-      return send(res, 200, { settings: shopInfo(), blink: blinkState, counts: { stock: counts.stock || 0, held: counts.held || 0, given: counts.given || 0 },
+      // Can the app see payments by itself? Yes when the address gives check links, or with the Blink key.
+      const last = db.prepare("select verify_url from data_orders order by created_at desc limit 1").get();
+      const detect = { verify_links: last ? !!last.verify_url : null, blink_key: blink.configured() };
+      return send(res, 200, { settings: shopInfo(), detect, counts: { stock: counts.stock || 0, held: counts.held || 0, given: counts.given || 0 },
         stock: db.prepare("select id, code, file_name, file_type, created_at, added_by from data_vouchers where status = 'stock' order by created_at, rowid limit 500").all(),
         given: db.prepare(`select v.id, v.code, v.file_name, v.file_type, v.given_at, v.order_id, o.full_name owner_name, v.owner_id,
             (select min(shack_no) from shacks where owner_id = v.owner_id) shack_no
           from data_vouchers v left join owners o on o.id = v.owner_id where v.status = 'given' order by v.given_at desc limit 500`).all(),
         orders: db.prepare(`select d.id, d.status, d.count, d.amount_sats, d.created_at, d.paid_at, d.expires_at, o.full_name owner_name,
+            (select count(*) from data_vouchers where order_id = d.id and status = 'given') given,
             (select min(shack_no) from shacks where owner_id = d.owner_id) shack_no
           from data_orders d left join owners o on o.id = d.owner_id order by d.created_at desc limit 200`).all() });
     }
@@ -216,7 +241,17 @@ function init(ctx) {
       audit(user, "data_vouchers", id, "ADD_FILE", null, { file_name: name, bytes: buf.length });
       return send(res, 201, { added: 1, skipped: 0, id });
     }
-    let m = p.match(/^\/api\/data-vouchers\/([\w-]{8,64})\/file$/);
+    // An admin saw the payment arrive in the bitcoinekasi wallet: give this order its vouchers.
+    let m = p.match(/^\/api\/data-vouchers\/orders\/([\w-]{8,64})\/paid$/);
+    if (m && method === "POST") {
+      const o = db.prepare("select * from data_orders where id = ?").get(m[1]);
+      if (!o) throw new Bad("Not found", 404);
+      if (o.status === "paid") throw new Bad("This order is already paid.");
+      const done = give(o.id, user);
+      const n = db.prepare("select count(*) n from data_vouchers where order_id = ? and status = 'given'").get(o.id).n;
+      return send(res, 200, { ok: true, status: done.status, given: n, short: done.count - n });
+    }
+    m = p.match(/^\/api\/data-vouchers\/([\w-]{8,64})\/file$/);
     if (m && method === "GET") {
       const v = db.prepare("select * from data_vouchers where id = ? and file is not null").get(m[1]);
       if (!v) throw new Bad("Not found", 404);
