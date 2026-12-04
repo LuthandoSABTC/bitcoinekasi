@@ -254,9 +254,9 @@ function init(ctx) {
       if (buf.length < 100 || buf.subarray(0, 4).toString("latin1") !== "%PDF") throw new Bad("That file is not a PDF.", 415);
       let text;
       try { text = await pdfText(buf); }
-      catch (e) { throw new Bad(e.code === "ENOENT" ? "The server can't read PDFs yet. Run the install command again, then try once more." : "The app couldn't read this PDF. Paste the codes instead.", e.code === "ENOENT" ? 500 : 400); }
+      catch (e) { throw new Bad(e.code === "ENOENT" ? "The server can't read PDFs yet. Run the install command again, then try once more." : "The app couldn't read this PDF. Check it is the voucher PDF from SateNet.", e.code === "ENOENT" ? 500 : 400); }
       const codes = codesInText(text);
-      if (!codes.length) throw new Bad("No voucher codes found in this PDF (they look like 12345-67890). Paste the codes instead.");
+      if (!codes.length) throw new Bad("No voucher codes found in this PDF (they look like 12345-67890). Check it is the voucher PDF from SateNet.");
       const name = decodeURIComponent(String(req.headers["x-file-name"] || "")).replace(/[^\w .()-]+/g, "").slice(0, 120) || null;
       return send(res, 200, { ...addCodes(codes, user, "ADD_PDF", { file_name: name }), found: codes.length });
     }

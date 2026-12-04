@@ -86,13 +86,6 @@
           <p class="muted" style="margin:0">Choose the voucher PDF from SateNet. The app reads every code in it (like 89455-57359) and adds them to the stock. Codes already in the list are skipped, so uploading the same PDF twice is safe.</p>
           <label class="fld wide">PDF<input type="file" name="pdf" accept="application/pdf" multiple required></label>
           <div class="actions"><button class="btn" type="submit">Upload PDF</button><span class="muted" id="vpdfprog" style="font-size:13px"></span></div></form>
-        <form class="card f" id="vcodes"><h2>Or paste voucher codes</h2>
-          <label class="fld wide">Codes, one per line<textarea name="codes" style="min-height:140px;font-family:var(--mono)" placeholder="1234 5678 9012\n2345 6789 0123"></textarea></label>
-          <div class="actions"><button class="btn" type="submit">Add codes</button></div></form>
-        <form class="card f" id="vfiles"><h2>Or add one file per voucher</h2>
-          <p class="muted" style="margin:0">Only for vouchers that come as a picture or file each (PDF, JPEG or PNG, up to 3 MB). The owner downloads the whole file. For the SateNet PDF with many codes, use "Upload the SateNet PDF".</p>
-          <label class="fld wide">Files<input type="file" name="files" accept="application/pdf,image/jpeg,image/png" multiple required></label>
-          <div class="actions"><button class="btn" type="submit">Upload</button><span class="muted" id="vprog" style="font-size:13px"></span></div></form>
       </div>
       <div class="card" style="margin-top:16px"><h2>Given to owners</h2>${d.given.length ? `<div class="scroll"><table class="t"><thead><tr><th>Owner</th><th>Voucher</th><th>When</th></tr></thead><tbody>
         ${d.given.map(v => `<tr><td><a href="#/owner/${esc(v.owner_id || "")}">${esc(v.owner_name || "Name not added yet")}</a><div class="muted" style="font-size:12px">${shack(v)}</div></td><td>${what(v)}</td><td>${esc(when(v.given_at))}</td></tr>`).join("")}
@@ -120,25 +113,6 @@
       $("#vpdfprog").textContent = "";
       if (found) toast(`Found ${found} code${found === 1 ? "" : "s"}: added ${added}${skipped ? `, ${skipped} already in the list` : ""}.`);
       if (found) route(); else btn.disabled = false;
-    });
-    $("#vcodes").addEventListener("submit", async e => {
-      e.preventDefault(); const btn = e.target.querySelector("button"); btn.disabled = true;
-      try { const n = await call("POST", "/api/data-vouchers/codes", { codes: e.target.codes.value }); toast(`Added ${n.added} voucher${n.added === 1 ? "" : "s"}${n.skipped ? `, ${n.skipped} already in the list` : ""}.`); route(); }
-      catch (err) { toast(friendlyError(err), true); btn.disabled = false; }
-    });
-    $("#vfiles").addEventListener("submit", async e => {
-      e.preventDefault(); const btn = e.target.querySelector("button"), files = [...e.target.files.files]; btn.disabled = true;
-      let added = 0, skipped = 0;
-      for (const [i, f] of files.entries()) {
-        $("#vprog").textContent = `Uploading ${i + 1} of ${files.length}…`;
-        try {
-          const res = await fetch("/api/data-vouchers/file", { method: "PUT", credentials: "same-origin", headers: { "Content-Type": f.type || "application/octet-stream", "X-PS-Admin": "1", "X-File-Name": encodeURIComponent(f.name) }, body: f });
-          const j = await res.json().catch(() => ({}));
-          if (!res.ok) { toast(`${f.name}: ${j.error || "upload failed"}`, true); continue; }
-          added += j.added; skipped += j.skipped;
-        } catch (err) { toast(`${f.name}: ${friendlyError(err)}`, true); }
-      }
-      toast(`Added ${added} voucher file${added === 1 ? "" : "s"}${skipped ? `, ${skipped} already in the list` : ""}.`); route();
     });
     document.querySelectorAll("[data-opaid]").forEach(b => b.addEventListener("click", async () => {
       if (!confirm(`Only do this if you can see ${fmtSats(b.dataset.osats)} sats from this owner in the wallet. Give them their vouchers now?`)) return;
