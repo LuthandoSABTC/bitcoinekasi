@@ -324,7 +324,7 @@ pages.home = () => {
       <a class="stat hero" href="#/funding"><span class="lbl">Sponsor sats received</span><span class="val">${fmtSats(sats)}</span></a>
       <a class="stat" href="#/shacks"><span class="lbl">Painted shacks</span><span class="val">${S.filter(s => s.status !== "removed").length}</span></a>
       <a class="stat" href="#/owners"><span class="lbl">Shack owners</span><span class="val">${O.filter(o => o.active).length}</span></a>
-      <a class="stat" href="#/sponsors"><span class="lbl">Sponsors paying</span><span class="val">${payingCount}<span class="muted" style="font-size:15px"> / ${SP.length}</span></span></a>
+      <a class="stat" href="#/sponsors"><span class="lbl">Paid partners</span><span class="val">${payingCount}<span class="muted" style="font-size:15px"> of ${SP.length} logos</span></span></a>
     </div>
     <div class="card">
       <h2>Data still to fill in</h2>
