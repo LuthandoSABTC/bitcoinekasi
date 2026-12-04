@@ -366,12 +366,12 @@ test("moving to 104 weeks rebuilds an old database and keeps its lessons and que
 
 test("buy data: owners see where to pay for SateNet vouchers; an admin can change or hide it", async () => {
   let me = (await api("owner", "GET", "/api/learn/me")).data;
-  assert.deepEqual(me.data_shop, { address: "bitcoinekasi@blink.sv", voucher_sats: 500, auto: false, available: null }, "owners see sats only, no rand; no Blink key here: pay by hand");
+  assert.deepEqual(me.data_shop, { address: "bitcoinekasi@blink.sv", voucher_sats: 500, auto: true, available: 0 }, "owners see sats only, no rand; no vouchers in stock yet");
   assert.equal((await api("admin", "PATCH", "/api/learn-admin/settings", { data_address: "not an address" })).status, 400);
   assert.equal((await api("admin", "PATCH", "/api/learn-admin/settings", { data_voucher_sats: 0 })).status, 400);
   assert.equal((await api("admin", "PATCH", "/api/learn-admin/settings", { data_address: "", data_voucher_sats: 600 })).status, 200);
   assert.equal((await api("owner", "GET", "/api/learn/me")).data.data_shop, null, "empty address hides the button");
   assert.equal((await api("admin", "PATCH", "/api/learn-admin/settings", { data_address: "BitcoinEkasi@blink.sv" })).status, 200);
   me = (await api("owner", "GET", "/api/learn/me")).data;
-  assert.deepEqual(me.data_shop, { address: "bitcoinekasi@blink.sv", voucher_sats: 600, auto: false, available: null }, "owners see sats only, no rand");
+  assert.deepEqual(me.data_shop, { address: "bitcoinekasi@blink.sv", voucher_sats: 600, auto: true, available: 0 }, "owners see sats only, no rand");
 });
