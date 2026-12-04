@@ -680,6 +680,17 @@ function open(file) {
     db.prepare(`update shacks set area = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
                 where (area is null or trim(area) = '') and sponsor_id in (select id from sponsors where lower(trim(name)) = 'blink')`).run(name);
   });
+  // 2026-12-04 (Luthando): Sandile is the owner of the Blink wall (42). Uses an existing owner called Sandile if an admin
+  // already added one. Waits until the Blink wall exists; never replaces an owner an admin already set on that wall.
+  if (db.prepare("select 1 from shacks where sponsor_id in (select id from sponsors where lower(trim(name)) = 'blink')").get())
+    fixOnce("2026-12-04-blink-owner-sandile", () => {
+      const wall = db.prepare("select id, owner_id from shacks where sponsor_id in (select id from sponsors where lower(trim(name)) = 'blink') order by shack_no limit 1").get();
+      if (wall.owner_id) return;
+      let o = db.prepare("select id from owners where lower(trim(full_name)) = 'sandile' and id not in (select owner_id from shacks where owner_id is not null)").get();
+      if (!o) { o = { id: require("node:crypto").randomUUID() };
+        db.prepare("insert into owners(id, full_name, joined_on) values (?, 'Sandile', '2026-12-04')").run(o.id); }
+      db.prepare("update shacks set owner_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') where id = ?").run(o.id, wall.id);
+    });
   // 2026-12-03 (Luthando): the wall photos from the team's Drive folder, one per logo, shrunk and shipped in wall-photos/
   // (photos.json says which logo each is). Each goes to the first wall with that logo that has no public photo yet.
   // Remembered per photo, so one an admin removes or replaces never comes back; one whose logo isn't in the data yet waits.
