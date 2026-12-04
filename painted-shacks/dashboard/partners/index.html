@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Painted Shacks Partners</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/dashboard/ekasi-sign.png">
+<style>
+@font-face{font-family:"Source Serif 4";font-weight:400;font-display:swap;src:url(/dashboard/fonts/source-serif-4-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:400;font-display:swap;src:url(/dashboard/fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:600;font-display:swap;src:url(/dashboard/fonts/inter-latin-600-normal.woff2) format("woff2")}
+/* Partner view: same look as the public report. Paid partners follow each family's lessons and cleaning inspections. */
+:root{
+  --bg:#f4f6f9;--panel:#ffffff;--ink:#0f1c2e;--ink2:#4f5d70;--line:#dce2ea;--bar:#1f4e8c;--barbg:#e4e9f0;--good:#137a4b;--warn:#a15c00;--bad:#b42318;--brand:#13325b;--brand-soft:rgba(19,50,91,.06);--on-brand:#ffffff;--brand-ink:#13325b;--accent:#c25e00;--accent-soft:rgba(194,94,0,.09);
+  --serif:"Source Serif 4",Georgia,serif;--sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1420;--panel:#142030;--ink:#e7edf4;--ink2:#9aa9bc;--line:#26364a;--bar:#6f9fe0;--barbg:#223247;--good:#4cc38a;--warn:#f0a04b;--bad:#ff8a7a;--brand:#8fb6ec;--brand-soft:rgba(143,182,236,.08);--on-brand:#0c1420;--brand-ink:#e7edf4;--accent:#f0a04b;--accent-soft:rgba(240,160,75,.12);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0c1420;--panel:#142030;--ink:#e7edf4;--ink2:#9aa9bc;--line:#26364a;--bar:#6f9fe0;--barbg:#223247;--good:#4cc38a;--warn:#f0a04b;--bad:#ff8a7a;--brand:#8fb6ec;--brand-soft:rgba(143,182,236,.08);--on-brand:#0c1420;--brand-ink:#e7edf4;--accent:#f0a04b;--accent-soft:rgba(240,160,75,.12);color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{background:var(--bg);color:var(--ink);margin:0}
+body{font:15px/1.55 var(--sans)}
+body{border-top:4px solid var(--brand)}
+h1{color:var(--brand-ink,var(--ink))}
+a{color:inherit;text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+.wrap{max-width:980px;margin:0 auto;padding:28px 16px 56px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.brandmark{display:flex;align-items:center;gap:12px}.logo{display:block;flex:none}.logo img{display:block;width:56px;height:56px;border-radius:50%;box-shadow:0 0 0 1px var(--line)}
+.top a,.top button{letter-spacing:normal;text-transform:none;font-size:13px}
+.top button{background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:4px 10px;font:inherit;cursor:pointer}
+h1{font:400 clamp(30px,6vw,42px)/1.15 var(--serif);margin:14px 0 10px}
+.desc{color:var(--ink2);margin:0 0 18px;max-width:62ch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.stats.more{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stats.more .v{font-size:20px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:0 0 20px}
+.stat .k{font-size:12px;color:var(--ink2)}.stat .v{font:400 34px/1.1 var(--serif);margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.login{max-width:380px;margin:40px auto 0;display:grid;gap:12px}
+label{display:grid;gap:4px;font-size:13px;color:var(--ink2)}
+input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.btn{font:600 14px var(--sans);background:var(--brand);color:var(--on-brand);border:0;border-radius:8px;padding:11px 14px;cursor:pointer}
+.err{color:var(--bad);font-size:14px;min-height:1.2em;margin:0}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.toolbar button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:99px;padding:5px 12px;cursor:pointer}
+.toolbar button[aria-pressed="true"]{border-color:var(--brand);color:var(--brand);background:var(--brand-soft)}
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:620px}
+th{text-align:left;font-size:12px;font-weight:600;color:var(--ink2);padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle;font-variant-numeric:tabular-nums}
+tr.mine td{background:var(--brand-soft)}
+.r{text-align:right}
+.meter{display:flex;align-items:center;gap:8px}.meter i{display:block;height:6px;border-radius:3px;background:var(--bar)}.meter span{min-width:52px}
+.meter .bg{flex:1;max-width:120px;height:6px;border-radius:3px;background:var(--barbg);overflow:hidden}
+.pill{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:2px 8px}
+.p-good{color:var(--good);background:color-mix(in srgb,var(--good) 12%,transparent)}
+.p-warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent)}
+.p-bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.muted{color:var(--ink2)}
+.note{font-size:13px;color:var(--ink2);margin:12px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><span class="brandmark"><a class="logo" href="https://bitcoinekasi.com" target="_blank" rel="noopener" aria-label="Bitcoin Ekasi website"><img src="/dashboard/ekasi-sign.png" alt="Bitcoin Ekasi" width="56" height="56"></a><span>Bitcoin Ekasi · Painted Shacks · Partners</span></span>
+    <span style="display:flex;gap:10px;align-items:center"><a href="/dashboard/">Public report →</a><button id="theme" type="button" aria-label="Switch light or dark">◐</button><button id="out" type="button" hidden>Sign out</button></span></div>
+
+  <form class="card login" id="login" hidden>
+    <h1 style="margin:0" id="l-title">Partner page</h1>
+    <p class="desc" style="margin:0" id="l-desc">For paid Painted Shacks partners. Follow how each family is doing with their Bitcoin lessons and cleaning inspections, and how your posts did.</p>
+    <div id="l-fields">
+      <input type="text" name="username" autocomplete="username" hidden>
+      <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
+      <p class="err" id="err" role="alert"></p>
+      <button class="btn" type="submit">Open</button>
+    </div>
+    <p class="note" style="margin:0">Each paid partner has their own private link and password from Bitcoin Ekasi.</p>
+  </form>
+
+  <main id="view" hidden aria-busy="true">
+    <h1 id="hello">Family progress</h1>
+    <p class="desc" id="intro"></p>
+    <div class="stats">
+      <div class="card stat"><div class="k">Families in the programme</div><div class="v" id="t-fam">–</div></div>
+      <div class="card stat"><div class="k">Lessons finished</div><div class="v" id="t-les">–</div></div>
+      <div class="card stat"><div class="k">Cleaning checks passed</div><div class="v" id="t-ins">–</div></div>
+      <div class="card stat"><div class="k">Clean at last check</div><div class="v" id="t-now">–</div></div>
+    </div>
+    <div class="card" id="pay" hidden>
+      <h2 style="margin:0 0 6px;font-size:18px">Your partnership</h2>
+      <div id="pay-rows"></div>
+      <p class="note">Everything in Painted Shacks is counted in sats. The dollar value is only a note of what the payment was worth when it arrived.</p>
+    </div>
+    <div class="card" id="reach" hidden>
+      <h2 style="margin:0 0 6px;font-size:18px">Your video and photo posts, and reach</h2>
+      <p class="muted" id="r-post" style="margin:0"></p>
+      <p class="muted" id="r-photo" style="margin:4px 0 0"></p>
+      <div class="stats" style="margin-top:12px">
+        <div class="stat"><div class="k">Impressions on X</div><div class="v" id="r-imp">–</div></div>
+        <div class="stat"><div class="k">Video views</div><div class="v" id="r-views">–</div></div>
+      </div>
+      <div class="stats more" id="r-more" style="margin-top:8px" hidden></div>
+      <p id="r-context" style="margin:10px 0 0" hidden></p>
+      <div id="r-story" hidden><h3 style="margin:16px 0 6px;font-size:16px">Your storytelling series</h3><ul id="r-story-list" style="margin:0;padding-left:0;list-style:none"></ul></div>
+      <p class="note" id="r-note"></p>
+    </div>
+    <div class="toolbar" role="group" aria-label="Show">
+      <button type="button" data-f="all" aria-pressed="true">All families</button>
+      <button type="button" data-f="mine" aria-pressed="false">Walls with your logo</button>
+      <button type="button" data-f="attention" aria-pressed="false">Needs attention</button>
+    </div>
+    <div class="card"><div class="tablewrap"><table>
+      <thead><tr><th>Shack</th><th>Section</th><th>Logo</th><th>Lessons finished</th><th class="r">This month</th><th>Last cleaning check</th><th class="r">Clean</th></tr></thead>
+      <tbody id="rows"></tbody></table></div>
+      <p class="note">Families are shown by shack number only. Names, phone numbers and wallets stay private. "Clean" counts monthly checks where the inspector found the shack and yard clean.</p></div>
+  </main>
+</div>
+<script src="/dashboard/partners/partners.js"></script>
+</body>
+</html>

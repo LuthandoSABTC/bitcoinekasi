@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs or updates the Painted Shacks admin, inspector and owner learning apps on an Ubuntu server (built for "ekasi-server", Ubuntu 22.04, 1 GB RAM).
+# Installs or updates the Painted Shacks admin, inspector and owner learning apps and the public dashboard on an Ubuntu server (built for "ekasi-server", Ubuntu 22.04, 1 GB RAM).
 #
 # Usage (as root):   bash setup-server.sh 89-125-10-8.sslip.io
 #                    (later, with your own domain: bash setup-server.sh admin.bitcoinekasi.com)
@@ -23,7 +23,7 @@ export DEBIAN_FRONTEND=noninteractive
 
 echo "==> 1/7 Packages"
 apt-get update -y -q
-apt-get install -y -q ca-certificates curl git gnupg debian-keyring debian-archive-keyring apt-transport-https ufw
+apt-get install -y -q ca-certificates curl git gnupg debian-keyring debian-archive-keyring apt-transport-https ufw poppler-utils
 
 echo "==> 2/7 Node.js 22"
 if ! command -v node >/dev/null || [[ "$(node -p 'process.versions.node.split(".")[0]')" -lt 22 ]]; then
@@ -96,6 +96,22 @@ $DOMAIN {
     root * $APP/learn
     file_server
   }
+  # Public dashboard: anyone can open it. It only reads /api/public/dashboard (totals, no private details).
+  redir /dashboard /dashboard/
+  redir /dashboard/accountability /dashboard/accountability/
+  redir /dashboard/partners /dashboard/partners/
+  redir /dashboard/agreement /dashboard/agreement/
+  handle_path /dashboard/* {
+    root * $APP/dashboard
+    file_server
+  }
+  # Each paid partner's private page, e.g. /painted-shacks-paid-partner-aqua (password needed; see server/partner.js).
+  @plink path_regexp ^/(?i)painted-shacks-paid-partner-[a-z0-9-]{2,40}/?$
+  handle @plink {
+    root * $APP/dashboard/partners
+    rewrite * /index.html
+    file_server
+  }
   handle {
     root * $APP/admin
     file_server
@@ -103,11 +119,40 @@ $DOMAIN {
   header {
     Strict-Transport-Security "max-age=31536000"
     X-Content-Type-Options nosniff
-    X-Frame-Options DENY
     Referrer-Policy no-referrer
     Permissions-Policy "camera=(), microphone=(), geolocation=()"
-    Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
     -Server
+  }
+  # The apps can never be shown inside another website. The public dashboard can, on bitcoinekasi.com only.
+  @apps {
+    not path /dashboard /dashboard/*
+    not path_regexp ^/(?i)painted-shacks-paid-partner-
+  }
+  header @apps {
+    X-Frame-Options DENY
+    Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+  }
+  @dash {
+    path /dashboard /dashboard/*
+    not path /dashboard/partners /dashboard/partners/*
+  }
+  header @dash {
+    # Browsers check for a newer copy on every visit, so updates show without a hard refresh.
+    Cache-Control "no-cache"
+    Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://server.arcgisonline.com; connect-src 'self'; frame-ancestors 'self' https://bitcoinekasi.com https://*.bitcoinekasi.com https://*.wordpress.com; form-action 'self'; base-uri 'none'"
+  }
+  # Partner pages are never shown inside another website.
+  @partners path /dashboard/partners /dashboard/partners/*
+  header @partners {
+    Cache-Control "no-cache"
+    X-Frame-Options DENY
+    Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+  }
+  @plinkh path_regexp ^/(?i)painted-shacks-paid-partner-
+  header @plinkh {
+    Cache-Control "no-cache"
+    X-Frame-Options DENY
+    Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
   }
 }
 EOF
@@ -118,6 +163,8 @@ echo
 echo "All done. Admin app:     https://$DOMAIN"
 echo "          Inspector app: https://$DOMAIN/inspect"
 echo "          Owner app:     https://$DOMAIN/learn"
+echo "          Public dashboard: https://$DOMAIN/dashboard"
+echo "          Paid partners:    https://$DOMAIN/painted-shacks-paid-partner-<name> (make each link on the sponsor's page)"
 if [[ ! -s /etc/painted-shacks/blink.env ]]; then
   echo
   echo "Payments: no Blink wallet key yet. When you're ready to pay owners, run:"

@@ -51,14 +51,76 @@
     if (DEMO) return preview();
     if (params.get("t")) tab = params.get("t");
     shell("learning", `<div class="head"><div><h1>Learning</h1><p class="sub">Loading…</p></div></div>`);
-    const tabs = [["progress", "Owner progress"], ["lessons", "Lessons"], ["settings", "Quiz settings"]];
+    const tabs = [["progress", "Owner progress"], ["lessons", "Lessons"], ["vouchers", "Data vouchers"], ["settings", "Quiz settings"]];
     const tabBar = `<div class="chips" style="margin-bottom:16px" role="tablist">${tabs.map(([k, l]) => `<a class="chip" href="#/learning?t=${k}" role="tab" aria-pressed="${tab === k}" style="text-decoration:none">${l}</a>`).join("")}</div>`;
     try {
       if (tab === "lessons") return await lessonsTab(tabBar);
       if (tab === "settings") return await settingsTab(tabBar);
+      if (tab === "vouchers") return await vouchersTab(tabBar);
       return await progressTab(tabBar);
     } catch (err) { $("#main").innerHTML = `<div class="card"><p class="note">${esc(friendlyError(err))}</p></div>`; }
   };
+
+  // SateNet data vouchers: the stock owners buy from in the owner app, and who got which one.
+  async function vouchersTab(tabBar) {
+    const d = await call("GET", "/api/data-vouchers");
+    const c = d.counts, S = d.settings, D = d.detect;
+    const shack = r => r.shack_no ? `Shack ${r.shack_no}` : "";
+    const what = v => v.code ? `<span class="mono">${esc(v.code)}</span>` : `<a href="/api/data-vouchers/${esc(v.id)}/file">📄 ${esc(v.file_name || "voucher file")}</a>`;
+    const ORD = { pending: ["Waiting for payment", "p-or"], paid: ["Paid", "p-good"], expired: ["Not paid (ran out)", ""] };
+    $("#main").innerHTML = `
+      <div class="head"><div><h1>Learning</h1><p class="sub">SateNet data vouchers owners buy with sats in the owner app ("Buy data"). Paid vouchers go to the owner straight away.</p></div></div>
+      ${tabBar}
+      ${!S ? '<div class="note" style="margin-bottom:16px">Buy data is switched off. Set the "Buy data: pay to" address in Quiz settings.</div>'
+        : `<div class="note" style="margin-bottom:16px">Owners pay <b>${esc(S.address)}</b>. ${D.verify_links === false && !D.blink_key ? "This wallet doesn't tell the app when an invoice is paid, so check the wallet and press <b>Mark paid</b> on the order."
+          : D.verify_links === false ? "The app checks payments with the Blink key. If an order stays on \"Waiting\" after the owner paid, check the wallet and press <b>Mark paid</b>."
+          : "The app sees each payment and gives the vouchers by itself. If one ever stays on \"Waiting\" after the owner paid, press <b>Mark paid</b>."}</div>`}
+      <div class="stats" style="margin-bottom:16px">
+        <div class="stat"><span class="lbl">Total vouchers added</span><span class="val">${c.total}</span><span class="muted" style="font-size:13px">all codes and files so far</span></div>
+        <div class="stat hero"><span class="lbl">In stock (we still have)</span><span class="val">${c.stock}</span><span style="font-size:13px">${S ? `${fmtSats(S.voucher_sats)} sats each` : ""}</span></div>
+        <div class="stat"><span class="lbl">Bought by owners</span><span class="val">${c.given}</span><span class="muted" style="font-size:13px">in ${c.paid_orders} paid order${c.paid_orders === 1 ? "" : "s"}</span></div>
+        <div class="stat"><span class="lbl">Waiting for payment</span><span class="val">${c.held}</span><span class="muted" style="font-size:13px">held for open invoices</span></div>
+        <div class="stat"><span class="lbl">Sats received</span><span class="val">${fmtSats(c.sats_received)}</span><span class="muted" style="font-size:13px">from paid orders</span></div></div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+        <form class="card f" id="vpdf"><h2>Upload the SateNet PDF</h2>
+          <p class="muted" style="margin:0">Choose the voucher PDF from SateNet. The app reads every code in it (like 89455-57359) and adds them to the stock. Codes already in the list are skipped, so uploading the same PDF twice is safe.</p>
+          <label class="fld wide">PDF<input type="file" name="pdf" accept="application/pdf" multiple required></label>
+          <div class="actions"><button class="btn" type="submit">Upload PDF</button><span class="muted" id="vpdfprog" style="font-size:13px"></span></div></form>
+      </div>
+      <div class="card" style="margin-top:16px"><h2>Orders</h2>${d.orders.length ? `<div class="scroll"><table class="t"><thead><tr><th>Owner</th><th class="r">Vouchers</th><th class="r">Sats</th><th>Status</th><th>Made</th></tr></thead><tbody>
+        ${d.orders.map(o => `<tr><td>${esc(o.owner_name || "Name not added yet")}<div class="muted" style="font-size:12px">${shack(o)}</div></td><td class="r num">${o.count}</td><td class="r num">${fmtSats(o.amount_sats)}</td>
+          <td><span class="pill ${ORD[o.status][1]}">${ORD[o.status][0]}</span>${o.paid_at ? ` <span class="muted" style="font-size:12px">${esc(when(o.paid_at))}</span>` : ""}
+            ${o.status === "paid" && o.given < o.count ? ` <span class="pill p-bad">${o.given} of ${o.count} given: out of stock, add vouchers and give by hand</span>` : ""}
+            ${o.status !== "paid" ? ` <button class="btn ghost small" type="button" data-opaid="${esc(o.id)}" data-osats="${o.amount_sats}">Mark paid</button>` : ""}</td><td>${esc(when(o.created_at))}</td></tr>`).join("")}
+        </tbody></table></div>` : '<p class="muted" style="margin:0">No orders yet.</p>'}</div>
+      <div class="card" style="margin-top:16px"><h2>In stock</h2>${d.stock.length ? `<div class="list">${d.stock.map(v => `<div class="item"><div class="main"><b>${what(v)}</b><small>Added ${esc(when(v.created_at))}${v.added_by ? " by " + esc(v.added_by) : ""}</small></div>
+          <div class="end"><button class="btn danger small" type="button" data-vdel="${esc(v.id)}">Remove</button></div></div>`).join("")}</div>` : '<p class="muted" style="margin:0">No vouchers in stock. Owners see "No vouchers right now".</p>'}</div>`;
+    $("#vpdf").addEventListener("submit", async e => {
+      e.preventDefault(); const btn = e.target.querySelector("button"), files = [...e.target.pdf.files]; btn.disabled = true;
+      let added = 0, skipped = 0, found = 0;
+      for (const [i, f] of files.entries()) {
+        $("#vpdfprog").textContent = `Reading ${i + 1} of ${files.length}…`;
+        try {
+          const res = await fetch("/api/data-vouchers/pdf", { method: "PUT", credentials: "same-origin", headers: { "Content-Type": "application/pdf", "X-PS-Admin": "1", "X-File-Name": encodeURIComponent(f.name) }, body: f });
+          const j = await res.json().catch(() => ({}));
+          if (!res.ok) { toast(`${f.name}: ${j.error || "upload failed"}`, true); continue; }
+          added += j.added; skipped += j.skipped; found += j.found;
+        } catch (err) { toast(`${f.name}: ${friendlyError(err)}`, true); }
+      }
+      $("#vpdfprog").textContent = "";
+      if (found) toast(`Found ${found} code${found === 1 ? "" : "s"}: added ${added}${skipped ? `, ${skipped} already in the list` : ""}.`);
+      if (found) route(); else btn.disabled = false;
+    });
+    document.querySelectorAll("[data-opaid]").forEach(b => b.addEventListener("click", async () => {
+      if (!confirm(`Only do this if you can see ${fmtSats(b.dataset.osats)} sats from this owner in the wallet. Give them their vouchers now?`)) return;
+      try { const r = await call("POST", `/api/data-vouchers/orders/${b.dataset.opaid}/paid`, {}); toast(r.short ? `Given ${r.given}. ${r.short} short: the stock is empty.` : `Given ${r.given} voucher${r.given === 1 ? "" : "s"}.`); route(); }
+      catch (err) { toast(friendlyError(err), true); }
+    }));
+    document.querySelectorAll("[data-vdel]").forEach(b => b.addEventListener("click", async () => {
+      if (!confirm("Take this voucher out of the stock? Owners won't get it.")) return;
+      try { await call("DELETE", "/api/data-vouchers/" + b.dataset.vdel); route(); } catch (err) { toast(friendlyError(err), true); }
+    }));
+  }
 
   async function progressTab(tabBar) {
     const d = await call("GET", "/api/learn-admin/progress");
@@ -190,13 +252,15 @@
           <label class="fld">Weeks in the course<input type="number" name="total_weeks" min="1" max="104" value="${s.total_weeks}"></label>
           <label class="fld">Course starts on<input type="date" name="start_date" value="${esc(s.start_date || "")}"><span class="hint">Week 1 opens on this day. Leave empty to open now.</span></label>
           <label class="fld">Practice weeks<input type="number" name="demo_weeks" min="0" max="5" value="${s.demo_weeks ?? 2}"><span class="hint">Anyone can try these first weeks from the owner app's sign-in page ("Try a practice lesson"). Nothing is saved and no sats are earned. 0 turns practice off.</span></label>
+          <label class="fld">Buy data: pay to<input type="text" name="data_address" value="${esc(s.data_address || "")}" placeholder="bitcoinekasi@blink.sv"><span class="hint">Owners buy SateNet vouchers in the app with an invoice from this Lightning address, so the sats land in this wallet. Empty hides the button.</span></label>
+          <label class="fld">One data voucher<input type="number" name="data_voucher_sats" min="1" max="100000" value="${s.data_voucher_sats ?? 500}"><span class="hint">Price in sats. Owners only see sats.</span></label>
           <label class="check fld wide"><input type="checkbox" name="one_per_week" ${s.one_per_week ? "checked" : ""}> One new lesson a week (the next lesson opens on the Monday after finishing one)</label>
         </div>
         <div class="actions"><button class="btn" type="submit">Save</button></div></form>
       <div class="card"><h2>Owner app</h2><p class="muted" style="margin:0">Owners open <a href="/learn/" target="_blank" rel="noopener">${esc(appUrl())}</a> on their phone and sign in with their shack number (or phone number) and a PIN. Make a PIN on the owner's page.</p></div>`;
     $("#ls").addEventListener("submit", async e => {
       e.preventDefault(); const f = new FormData(e.target);
-      try { await call("PATCH", "/api/learn-admin/settings", {questions_shown: Number(f.get("questions_shown")), pass_correct: Number(f.get("pass_correct")), total_weeks: Number(f.get("total_weeks")), one_per_week: !!f.get("one_per_week"), demo_weeks: Number(f.get("demo_weeks")), start_date: f.get("start_date") || null}); toast("Saved"); }
+      try { await call("PATCH", "/api/learn-admin/settings", {questions_shown: Number(f.get("questions_shown")), pass_correct: Number(f.get("pass_correct")), total_weeks: Number(f.get("total_weeks")), one_per_week: !!f.get("one_per_week"), demo_weeks: Number(f.get("demo_weeks")), start_date: f.get("start_date") || null, data_address: f.get("data_address") || "", data_voucher_sats: Number(f.get("data_voucher_sats"))}); toast("Saved"); }
       catch (err) { toast(friendlyError(err), true); }
     });
   }

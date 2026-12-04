@@ -40,6 +40,13 @@ function init(ctx) {
     return db.prepare("select count(*) n from lesson_completions where owner_id = ? and pay_period = ? and passed = 1").get(ownerId, period).n;
   }
 
+  /* The learning payout for a month: sats per finished week, plus the monthly data bonus when at least one week
+     was earned (the bonus is for SateNet data the owner buys themselves). */
+  function learnAmount(weeks, s = settings()) {
+    const data_bonus_sats = weeks > 0 ? s.data_bonus_sats : 0;
+    return { weeks_earned: weeks, data_bonus_sats, amount_sats: weeks * s.sats_per_week + data_bonus_sats };
+  }
+
   // Bring the weeks on an owner's waiting learning payout up to date with the app (unless an admin set them by hand).
   function syncWeeks(ownerId, period) {
     const s = settings();
@@ -47,8 +54,10 @@ function init(ctx) {
                             and status = 'pending' and weeks_by_admin = 0`).get(ownerId, period);
     if (!row) return false;
     const weeks = Math.min(weeksEarned(ownerId, period), s.max_weeks);
-    if (weeks === row.weeks_earned && row.amount_sats === weeks * s.sats_per_week) return false;
-    db.prepare("update payouts set weeks_earned = ?, amount_sats = ?, updated_at = ? where id = ?").run(weeks, weeks * s.sats_per_week, now(), row.id);
+    const a = learnAmount(weeks, s);
+    if (weeks === row.weeks_earned && row.amount_sats === a.amount_sats && row.data_bonus_sats === a.data_bonus_sats) return false;
+    db.prepare("update payouts set weeks_earned = ?, data_bonus_sats = ?, amount_sats = ?, updated_at = ? where id = ?")
+      .run(weeks, a.data_bonus_sats, a.amount_sats, now(), row.id);
     audit(null, "payouts", row.id, "WEEKS_FROM_APP", { weeks_earned: row.weeks_earned }, { weeks_earned: weeks });
     return true;
   }
@@ -61,6 +70,35 @@ function init(ctx) {
     from payouts p join owners o on o.id = p.owner_id left join payout_batches b on b.id = p.batch_id
     left join address_checks ac on ac.owner_id = p.owner_id`;
   const pub = r => { if (!r) return r; const { payment_request, ...rest } = r; return rest; };
+
+  /* ---------------------------------------------------------------- cleaning rule
+     Learning sats are paid only when the owner finished lessons AND their shack passed a cleaning check:
+     the newest inspection of each of their shacks in the window before pay day must say "clean".
+     An admin can still pay a line anyway, with a written reason (kept on the payment and in the audit log). */
+  const CLEAN_WORD = { yes: "Clean", partly: "Needs tidying", no: "Dirty" };
+  function cleanStatus(ownerId, period) {
+    const s = settings();
+    const to = payDay(period), from = addDays(to, -s.clean_window_days);
+    const shacks = db.prepare("select id, shack_no from shacks where owner_id = ? and status <> 'removed' order by shack_no").all(ownerId).map(sh => {
+      const i = db.prepare(`select id, inspected_on, clean from inspections where shack_id = ? and inspected_on between ? and ?
+                            order by inspected_on desc, created_at desc limit 1`).get(sh.id, from, to);
+      return { shack_id: sh.id, shack_no: sh.shack_no, inspection_id: i?.id || null, inspected_on: i?.inspected_on || null, clean: i?.clean || null };
+    });
+    const bad = shacks.find(x => x.clean !== "yes");
+    const why = !shacks.length ? "No shack linked to this owner"
+      : !bad ? null
+      : !bad.inspected_on ? `Shack ${bad.shack_no} has no inspection since ${from}`
+      : !bad.clean ? `Shack ${bad.shack_no}'s last inspection (${bad.inspected_on}) had no cleaning check`
+      : `Shack ${bad.shack_no} was ${CLEAN_WORD[bad.clean].toLowerCase()} on ${bad.inspected_on}`;
+    return { required: !!s.require_clean, ok: !why, why, from, to, shacks };
+  }
+  // Adds the cleaning result to a payout line. Only monthly learning payouts need it.
+  function withClean(r) {
+    if (!r || r.reason !== "weekly_learning") return r;
+    const c = cleanStatus(r.owner_id, r.period);
+    const passes = !c.required || c.ok || !!r.clean_override_note;
+    return { ...r, clean: { ...c, passes, overridden: !c.ok && !!r.clean_override_note } };
+  }
 
   function batchInfo(b) {
     const rows = db.prepare("select status, count(*) n, sum(amount_sats) sats, sum(coalesce(fee_sats,0)) fees from payouts where batch_id = ? group by status").all(b.id);
@@ -94,10 +132,10 @@ function init(ctx) {
           if (syncWeeks(o.id, period)) updated++;
           continue;
         }
-        const weeks = Math.min(weeksEarned(o.id, period), s.max_weeks);
-        db.prepare(`insert into payouts(id, batch_id, owner_id, period, reason, weeks_earned, amount_sats, created_by)
-                    values (?,?,?,?, 'weekly_learning', ?, ?, ?)`)
-          .run(crypto.randomUUID(), b.id, o.id, period, weeks, weeks * s.sats_per_week, user?.id || null);
+        const a = learnAmount(Math.min(weeksEarned(o.id, period), s.max_weeks), s);
+        db.prepare(`insert into payouts(id, batch_id, owner_id, period, reason, weeks_earned, data_bonus_sats, amount_sats, created_by)
+                    values (?,?,?,?, 'weekly_learning', ?, ?, ?, ?)`)
+          .run(crypto.randomUUID(), b.id, o.id, period, a.weeks_earned, a.data_bonus_sats, a.amount_sats, user?.id || null);
         added++;
       }
       if (added) audit(user, "payouts", b.id, "DRAFT", null, { period, added });
@@ -137,8 +175,9 @@ function init(ctx) {
         : !(r.amount_sats > 0) ? "amount is 0"
         : !r.owner_address ? "owner has no Lightning address"
         : r.address_ok === 0 && r.checked_address === r.owner_address ? `address check failed: ${r.address_message}`
-        : r.reason === "weekly_learning" && r.amount_sats > s.sats_per_week * s.max_weeks ? "more than the monthly maximum"
+        : r.reason === "weekly_learning" && r.amount_sats > s.sats_per_week * s.max_weeks + s.data_bonus_sats ? "more than the monthly maximum"
         : r.reason !== "weekly_learning" && r.amount_sats > s.single_limit_sats ? `more than the single payment limit (${s.single_limit_sats} sats)`
+        : r.reason === "weekly_learning" && !withClean(r).clean.passes ? `cleaning check not passed: ${withClean(r).clean.why}`
         : null;
       if (why) skipped.push({ id: r.id, owner: r.owner_name, why }); else ok.push(r);
     }
@@ -291,24 +330,24 @@ function init(ctx) {
 
   function payoutsCsv(q) {
     const rows = payoutRows(q);
-    return csv(["Date paid", "Month", "Owner", "Shack", "Lightning address", "Reason", "Weeks", "Amount (sats)", "Fee (sats)", "Status",
+    return csv(["Date paid", "Month", "Owner", "Shack", "Lightning address", "Reason", "Weeks", "Data bonus (sats)", "Amount (sats)", "Fee (sats)", "Status",
                 "Blink reference", "Payment hash", "Approved by", "Approved at", "Note", "Failure reason"],
       rows.map(r => [r.paid_at ? r.paid_at.slice(0, 16).replace("T", " ") : "", r.period || "", r.owner_name || "", r.shacks || "",
-        r.lightning_address || r.owner_address || "", REASON[r.reason], r.weeks_earned ?? "", r.amount_sats, r.fee_sats ?? "", r.status,
+        r.lightning_address || r.owner_address || "", REASON[r.reason], r.weeks_earned ?? "", r.reason === "weekly_learning" ? r.data_bonus_sats || 0 : "", r.amount_sats, r.fee_sats ?? "", r.status,
         r.blink_tx_id || "", r.payment_hash || "", r.approved_by_name || "", r.approved_at ? r.approved_at.slice(0, 16).replace("T", " ") : "",
         r.note || "", r.failure_reason || ""]));
   }
 
   function fundingCsv() {
-    const ins = db.prepare(`select p.received_on d, sp.name who, p.purpose what, p.amount_sats sats, p.amount_zar zar from sponsor_payments p
-                            join sponsors sp on sp.id = p.sponsor_id`).all().map(r => ({ d: r.d, kind: "Sponsor money in", who: r.who, what: r.what || "", in: r.sats, out: 0, fee: 0, zar: r.zar }));
+    const ins = db.prepare(`select p.received_on d, sp.name who, p.purpose what, p.amount_sats sats from sponsor_payments p
+                            join sponsors sp on sp.id = p.sponsor_id`).all().map(r => ({ d: r.d, kind: "Sponsor money in", who: r.who, what: r.what || "", in: r.sats, out: 0, fee: 0 }));
     const outs = db.prepare(`select substr(paid_at,1,10) d, count(*) n, sum(amount_sats) sats, sum(coalesce(fee_sats,0)) fees, period from payouts
                              where status = 'paid' group by d, period`).all()
-      .map(r => ({ d: r.d, kind: "Paid to owners", who: `${r.n} owner${r.n === 1 ? "" : "s"}`, what: r.period ? monthName(r.period) : "Single payments", in: 0, out: r.sats, fee: r.fees, zar: null }));
+      .map(r => ({ d: r.d, kind: "Paid to owners", who: `${r.n} owner${r.n === 1 ? "" : "s"}`, what: r.period ? monthName(r.period) : "Single payments", in: 0, out: r.sats, fee: r.fees }));
     let bal = 0;
     const all = [...ins, ...outs].sort((a, b) => a.d.localeCompare(b.d) || (b.in - a.in));
-    return csv(["Date", "Type", "From / to", "For", "In (sats)", "Out (sats)", "Fees (sats)", "Balance (sats)", "Rand (sponsor)"],
-      all.map(r => { bal += r.in - r.out - r.fee; return [r.d, r.kind, r.who, r.what, r.in || "", r.out || "", r.fee || "", bal, r.zar ?? ""]; }));
+    return csv(["Date", "Type", "From / to", "For", "In (sats)", "Out (sats)", "Fees (sats)", "Balance (sats)"],
+      all.map(r => { bal += r.in - r.out - r.fee; return [r.d, r.kind, r.who, r.what, r.in || "", r.out || "", r.fee || "", bal]; }));
   }
 
   /* ---------------------------------------------------------------- routes (admins only; server.js checks the role first) */
@@ -331,10 +370,11 @@ function init(ctx) {
       const b = await readJson(req);
       confirmPassword(user, b.password);
       const before = settings(), upd = {};
-      for (const k of ["sats_per_week", "max_weeks", "draft_days_before", "batch_limit_sats", "single_limit_sats", "max_fee_sats"]) {
+      for (const k of ["sats_per_week", "max_weeks", "draft_days_before", "batch_limit_sats", "single_limit_sats", "max_fee_sats", "require_clean", "clean_window_days", "data_bonus_sats"]) {
         if (b[k] === undefined) continue;
         const v = Number(b[k]);
         if (!Number.isInteger(v) || v < 0) throw new Bad(`${k} must be a whole number`);
+        if (k === "data_bonus_sats" && v > 100000) throw new Bad("The data bonus can be at most 100,000 sats.");
         upd[k] = v;
       }
       if (Object.keys(upd).length)
@@ -372,7 +412,7 @@ function init(ctx) {
     if (m && method === "GET") {
       const b = db.prepare("select * from payout_batches where id = ?").get(m[1]);
       if (!b) throw new Bad("Not found", 404);
-      const lines = db.prepare(LIST_SQL + " where p.batch_id = ? order by cast(coalesce(shacks,'999') as integer), o.full_name").all(b.id).map(pub);
+      const lines = db.prepare(LIST_SQL + " where p.batch_id = ? order by cast(coalesce(shacks,'999') as integer), o.full_name").all(b.id).map(r => withClean(pub(r)));
       return send(res, 200, { batch: batchInfo(b), lines, settings: settings() });
     }
 
@@ -422,14 +462,18 @@ function init(ctx) {
         if ((b.weeks_earned !== undefined || b.weeks_from_app) && before.reason === "weekly_learning") {
           const w = b.weeks_from_app ? 0 : Number(b.weeks_earned);
           if (!Number.isInteger(w) || w < 0 || w > s.max_weeks) throw new Bad(`Weeks must be 0 to ${s.max_weeks}.`);
-          upd.weeks_earned = w; upd.amount_sats = w * s.sats_per_week;
-          if (b.weeks_from_app) { upd.weeks_earned = Math.min(weeksEarned(before.owner_id, before.period), s.max_weeks); upd.amount_sats = upd.weeks_earned * s.sats_per_week; upd.weeks_by_admin = 0; }
-          else upd.weeks_by_admin = 1;
+          Object.assign(upd, learnAmount(b.weeks_from_app ? Math.min(weeksEarned(before.owner_id, before.period), s.max_weeks) : w, s));
+          upd.weeks_by_admin = b.weeks_from_app ? 0 : 1;
         }
         if (b.amount_sats !== undefined && before.reason !== "weekly_learning") {
           const a = Number(b.amount_sats);
           if (!Number.isInteger(a) || a < 1 || a > s.single_limit_sats) throw new Bad("Amount is not allowed.");
           upd.amount_sats = a;
+        }
+        if (b.clean_override_note !== undefined && before.reason === "weekly_learning") {
+          const n = String(b.clean_override_note || "").trim().slice(0, 500);
+          if (b.clean_override_note && n.length < 5) throw new Bad("Please write why this owner is paid without a passed cleaning check.");
+          upd.clean_override_note = n || null; upd.clean_override_by = n ? user.full_name : null;
         }
         if (b.note !== undefined) upd.note = String(b.note || "").trim().slice(0, 500) || null;
         if (Object.keys(upd).length)
@@ -489,7 +533,7 @@ function init(ctx) {
     setInterval(() => reconcile().catch(e => console.error("payout check", e)), 10 * 60e3).unref();
   }
 
-  return { routes, startTimers, draftBatch, syncWeeks, weeksEarned, settings, payDay, draftDay, approve, runSender, reconcile, autoDraft, summary, isSending: () => sending };
+  return { routes, startTimers, draftBatch, cleanStatus, syncWeeks, weeksEarned, settings, payDay, draftDay, approve, runSender, reconcile, autoDraft, summary, isSending: () => sending };
 }
 
 module.exports = { init, lastFriday, addDays, monthName };

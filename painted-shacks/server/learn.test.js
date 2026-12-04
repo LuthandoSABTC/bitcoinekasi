@@ -140,6 +140,7 @@ test("quiz: must read first, the server marks it, a pass records the week once",
   const me = (await api("owner", "GET", "/api/learn/me")).data;
   assert.equal(me.done_count, 1); assert.equal(me.weeks[0].state, "done");
   assert.equal(me.this_month.weeks, c.pay_period === me.this_month.period ? 1 : 0);
+  if (c.pay_period === me.this_month.period) { assert.equal(me.this_month.data_bonus_sats, 2000); assert.equal(me.this_month.sats, 7000 + 2000, "the data bonus shows in My money"); }
 });
 
 test("one new lesson a week", async () => {
@@ -175,14 +176,14 @@ test("payout batch takes weeks from the app; an admin change sticks until reset"
   let r = await api("admin", "POST", "/api/payout-batches", { period });
   assert.equal(r.status, 200);
   const line = o => q("select * from payouts where owner_id = ? and period = ?").get(o, period);
-  assert.equal(line(owner1).weeks_earned, 3); assert.equal(line(owner1).amount_sats, 21000);
-  assert.equal(line(owner2).weeks_earned, 1); assert.equal(line(owner2).amount_sats, 7000);
+  assert.equal(line(owner1).weeks_earned, 3); assert.equal(line(owner1).amount_sats, 23000);
+  assert.equal(line(owner2).weeks_earned, 1); assert.equal(line(owner2).amount_sats, 9000);
   assert.equal(line("own00003").weeks_earned, 0);
   // More weeks finished before approval: redraft brings them in.
   add(owner1, 4); add(owner1, 5);
   r = await api("admin", "POST", "/api/payout-batches", { period });
   assert.equal(r.data.updated, 1);
-  assert.equal(line(owner1).weeks_earned, 4, "capped at 4 weeks a month"); assert.equal(line(owner1).amount_sats, 28000);
+  assert.equal(line(owner1).weeks_earned, 4, "capped at 4 weeks a month"); assert.equal(line(owner1).amount_sats, 30000);
   // Admin sets weeks by hand: the app no longer changes that line...
   await api("admin", "PATCH", `/api/payouts/${line(owner2).id}`, { weeks_earned: 2 });
   add(owner2, 2); add(owner2, 3);
@@ -361,4 +362,16 @@ test("moving to 104 weeks rebuilds an old database and keeps its lessons and que
   db.prepare("delete from lessons where id = 'L1'").run();
   assert.equal(db.prepare("select count(*) n from quiz_questions").get().n, 0, "questions still go with their lesson");
   db.close(); void DatabaseSync;
+});
+
+test("buy data: owners see where to pay for SateNet vouchers; an admin can change or hide it", async () => {
+  let me = (await api("owner", "GET", "/api/learn/me")).data;
+  assert.deepEqual(me.data_shop, { address: "bitcoinekasi@blink.sv", voucher_sats: 500, auto: true, available: 0 }, "owners see sats only, no rand; no vouchers in stock yet");
+  assert.equal((await api("admin", "PATCH", "/api/learn-admin/settings", { data_address: "not an address" })).status, 400);
+  assert.equal((await api("admin", "PATCH", "/api/learn-admin/settings", { data_voucher_sats: 0 })).status, 400);
+  assert.equal((await api("admin", "PATCH", "/api/learn-admin/settings", { data_address: "", data_voucher_sats: 600 })).status, 200);
+  assert.equal((await api("owner", "GET", "/api/learn/me")).data.data_shop, null, "empty address hides the button");
+  assert.equal((await api("admin", "PATCH", "/api/learn-admin/settings", { data_address: "BitcoinEkasi@blink.sv" })).status, 200);
+  me = (await api("owner", "GET", "/api/learn/me")).data;
+  assert.deepEqual(me.data_shop, { address: "bitcoinekasi@blink.sv", voucher_sats: 600, auto: true, available: 0 }, "owners see sats only, no rand");
 });
