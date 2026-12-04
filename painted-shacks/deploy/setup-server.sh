@@ -23,7 +23,7 @@ export DEBIAN_FRONTEND=noninteractive
 
 echo "==> 1/7 Packages"
 apt-get update -y -q
-apt-get install -y -q ca-certificates curl git gnupg debian-keyring debian-archive-keyring apt-transport-https ufw
+apt-get install -y -q ca-certificates curl git gnupg debian-keyring debian-archive-keyring apt-transport-https ufw poppler-utils
 
 echo "==> 2/7 Node.js 22"
 if ! command -v node >/dev/null || [[ "$(node -p 'process.versions.node.split(".")[0]')" -lt 22 ]]; then

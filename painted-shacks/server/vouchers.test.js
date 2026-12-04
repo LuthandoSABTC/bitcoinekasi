@@ -174,3 +174,30 @@ test("no check link: the Blink key sees the payment; failing that an admin marks
   assert.equal((await api("admin", "POST", `/api/data-vouchers/orders/${id}/paid`, {})).status, 400);
   world.keyAccount = true; world.verify = true;
 });
+
+// A small SateNet-style PDF: a grid of codes with other text around them.
+function codesPdf(lines) {
+  const text = lines.map((l, i) => `BT /F1 10 Tf 40 ${800 - i * 14} Td (${l}) Tj ET`).join("\n");
+  const objs = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+    "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R>>",
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>", `<</Length ${text.length}>>stream\n${text}\nendstream`];
+  let out = "%PDF-1.4\n"; const offs = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const x = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map(o => String(o).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF\n`;
+  return Buffer.from(out, "latin1");
+}
+
+test("the SateNet PDF: every code in it goes into the stock, doubles skipped", { skip: !fs.existsSync("/usr/bin/pdftotext") && "pdftotext not installed" }, async () => {
+  const before = (await api("admin", "GET", "/api/data-vouchers")).data.counts.total;
+  const pdf = codesPdf(["Valid for 1d      Valid for 1d", "11111-22222      33333-44444", "Download speed: Unlimited", "55555-66666   Data Limit: Unlimited", "phone 021-555-1234"]);
+  const h = { "Content-Type": "application/pdf", "X-File-Name": encodeURIComponent("vouchers.pdf") };
+  let r = await api("admin", "PUT", "/api/data-vouchers/pdf", pdf, h);
+  assert.equal(r.status, 200, JSON.stringify(r.data)); assert.deepEqual(r.data, { added: 3, skipped: 0, found: 3 });
+  assert.deepEqual((await api("admin", "PUT", "/api/data-vouchers/pdf", pdf, h)).data, { added: 0, skipped: 3, found: 3 }, "the same PDF twice adds nothing");
+  assert.equal((await api("admin", "GET", "/api/data-vouchers")).data.counts.total, before + 3);
+  assert.ok(q("select 1 from data_vouchers where code = '33333-44444' and status = 'stock'").get());
+  assert.equal((await api("admin", "PUT", "/api/data-vouchers/pdf", codesPdf(["no codes here"]), h)).status, 400);
+  assert.equal((await api("admin", "PUT", "/api/data-vouchers/pdf", Buffer.alloc(300, 1), h)).status, 415);
+  assert.equal((await api("o1", "PUT", "/api/data-vouchers/pdf", pdf, h)).status, 401, "owners can't add vouchers");
+});

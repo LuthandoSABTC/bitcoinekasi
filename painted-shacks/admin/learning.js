@@ -82,11 +82,15 @@
         <div class="stat"><span class="lbl">Waiting for payment</span><span class="val">${c.held}</span><span class="muted" style="font-size:13px">held for open invoices</span></div>
         <div class="stat"><span class="lbl">Sats received</span><span class="val">${fmtSats(c.sats_received)}</span><span class="muted" style="font-size:13px">from paid orders</span></div></div>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
-        <form class="card f" id="vcodes"><h2>Add voucher codes</h2>
+        <form class="card f" id="vpdf"><h2>Upload the SateNet PDF</h2>
+          <p class="muted" style="margin:0">Choose the voucher PDF from SateNet. The app reads every code in it (like 89455-57359) and adds them to the stock. Codes already in the list are skipped, so uploading the same PDF twice is safe.</p>
+          <label class="fld wide">PDF<input type="file" name="pdf" accept="application/pdf" multiple required></label>
+          <div class="actions"><button class="btn" type="submit">Upload PDF</button><span class="muted" id="vpdfprog" style="font-size:13px"></span></div></form>
+        <form class="card f" id="vcodes"><h2>Or paste voucher codes</h2>
           <label class="fld wide">Codes, one per line<textarea name="codes" style="min-height:140px;font-family:var(--mono)" placeholder="1234 5678 9012\n2345 6789 0123"></textarea></label>
           <div class="actions"><button class="btn" type="submit">Add codes</button></div></form>
-        <form class="card f" id="vfiles"><h2>Add voucher files</h2>
-          <p class="muted" style="margin:0">One file for each voucher: PDF, JPEG or PNG, up to 3 MB. You can choose many files at once. If SateNet gives you one PDF with many vouchers in it, send it to us first so we can split it.</p>
+        <form class="card f" id="vfiles"><h2>Or add one file per voucher</h2>
+          <p class="muted" style="margin:0">Only for vouchers that come as a picture or file each (PDF, JPEG or PNG, up to 3 MB). The owner downloads the whole file. For the SateNet PDF with many codes, use "Upload the SateNet PDF".</p>
           <label class="fld wide">Files<input type="file" name="files" accept="application/pdf,image/jpeg,image/png" multiple required></label>
           <div class="actions"><button class="btn" type="submit">Upload</button><span class="muted" id="vprog" style="font-size:13px"></span></div></form>
       </div>
@@ -101,6 +105,22 @@
         </tbody></table></div>` : '<p class="muted" style="margin:0">No orders yet.</p>'}</div>
       <div class="card" style="margin-top:16px"><h2>In stock</h2>${d.stock.length ? `<div class="list">${d.stock.map(v => `<div class="item"><div class="main"><b>${what(v)}</b><small>Added ${esc(when(v.created_at))}${v.added_by ? " by " + esc(v.added_by) : ""}</small></div>
           <div class="end"><button class="btn danger small" type="button" data-vdel="${esc(v.id)}">Remove</button></div></div>`).join("")}</div>` : '<p class="muted" style="margin:0">No vouchers in stock. Owners see "No vouchers right now".</p>'}</div>`;
+    $("#vpdf").addEventListener("submit", async e => {
+      e.preventDefault(); const btn = e.target.querySelector("button"), files = [...e.target.pdf.files]; btn.disabled = true;
+      let added = 0, skipped = 0, found = 0;
+      for (const [i, f] of files.entries()) {
+        $("#vpdfprog").textContent = `Reading ${i + 1} of ${files.length}…`;
+        try {
+          const res = await fetch("/api/data-vouchers/pdf", { method: "PUT", credentials: "same-origin", headers: { "Content-Type": "application/pdf", "X-PS-Admin": "1", "X-File-Name": encodeURIComponent(f.name) }, body: f });
+          const j = await res.json().catch(() => ({}));
+          if (!res.ok) { toast(`${f.name}: ${j.error || "upload failed"}`, true); continue; }
+          added += j.added; skipped += j.skipped; found += j.found;
+        } catch (err) { toast(`${f.name}: ${friendlyError(err)}`, true); }
+      }
+      $("#vpdfprog").textContent = "";
+      if (found) toast(`Found ${found} code${found === 1 ? "" : "s"}: added ${added}${skipped ? `, ${skipped} already in the list` : ""}.`);
+      if (found) route(); else btn.disabled = false;
+    });
     $("#vcodes").addEventListener("submit", async e => {
       e.preventDefault(); const btn = e.target.querySelector("button"); btn.disabled = true;
       try { const n = await call("POST", "/api/data-vouchers/codes", { codes: e.target.codes.value }); toast(`Added ${n.added} voucher${n.added === 1 ? "" : "s"}${n.skipped ? `, ${n.skipped} already in the list` : ""}.`); route(); }

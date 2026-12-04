@@ -1,7 +1,8 @@
 // SateNet data vouchers that owners buy with sats in the owner app (/learn, "Buy data").
 //
 // How it works:
-//  * An admin adds vouchers to the stock: codes typed or pasted (one per line), or files (one PDF or picture per voucher).
+//  * An admin adds vouchers to the stock: the SateNet PDF (the app reads every code out of it with pdftotext),
+//    codes typed or pasted (one per line), or files (one PDF or picture per voucher).
 //  * An owner picks how many. The server asks Bitcoin Ekasi's Lightning address (bitcoinekasi@blink.sv, set in the
 //    learning settings) for an invoice, so the sats land in that wallet. It holds that many
 //    vouchers for the owner while the invoice is open (15 minutes), so two owners never get the same voucher.
@@ -15,6 +16,8 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const os = require("node:os");
+const { execFile } = require("node:child_process");
 const blink = require("./blink");
 const ln = require("./lightning");
 
@@ -23,6 +26,21 @@ const MAX_PER_ORDER = 4;
 const MAX_FILE_BYTES = 3e6;
 const TYPES = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png" };
 const now = () => new Date().toISOString();
+// SateNet (UniFi hotspot) voucher codes look like 89455-57359.
+const CODE_RE = /(?<![\d-])\d{5}-\d{5}(?![\d-])/g;
+
+// Read the text out of a PDF with pdftotext (poppler-utils, installed by setup-server.sh). Nothing is kept on disk.
+function pdfText(buf) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vpdf-"));
+  const f = path.join(dir, "v.pdf");
+  fs.writeFileSync(f, buf);
+  return new Promise((resolve, reject) => execFile("pdftotext", ["-layout", "-enc", "UTF-8", f, "-"], { timeout: 20000, maxBuffer: 5e6 }, (err, out) => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    if (err) return reject(err);
+    resolve(String(out));
+  }));
+}
+function codesInText(text) { return [...new Set(String(text).match(CODE_RE) || [])]; }
 
 function init(ctx) {
   const { db, audit, tx, Bad, readJson, send, settings, shackName, dataDir } = ctx;
@@ -187,6 +205,20 @@ function init(ctx) {
     throw new Bad("Not found", 404);
   }
 
+  // Put codes into the stock. A code already in the list (in stock, held, given or removed) is skipped.
+  function addCodes(codes, user, action, extra = {}) {
+    return tx(() => {
+      let added = 0, skipped = 0;
+      for (const c of codes) {
+        if (db.prepare("select 1 from data_vouchers where code = ?").get(c)) { skipped++; continue; }
+        db.prepare("insert into data_vouchers(id, code, added_by) values (?,?,?)").run(crypto.randomUUID(), c, user.full_name);
+        added++;
+      }
+      audit(user, "data_vouchers", null, action, null, { added, skipped, ...extra });
+      return { added, skipped };
+    });
+  }
+
   /* ---------------------------------------------------------------- admin routes: /api/data-vouchers* */
   async function adminRoutes(req, res, p, method, user, readBody) {
     if (p === "/api/data-vouchers" && method === "GET") {
@@ -214,17 +246,19 @@ function init(ctx) {
       const codes = [...new Set(String(b.codes || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean))];
       if (!codes.length) throw new Bad("Type or paste at least one voucher code.");
       if (codes.some(c => c.length > 200)) throw new Bad("A voucher code is too long. Put one code on each line.");
-      const n = tx(() => {
-        let added = 0, skipped = 0;
-        for (const c of codes) {
-          if (db.prepare("select 1 from data_vouchers where code = ?").get(c)) { skipped++; continue; }
-          db.prepare("insert into data_vouchers(id, code, added_by) values (?,?,?)").run(crypto.randomUUID(), c, user.full_name);
-          added++;
-        }
-        audit(user, "data_vouchers", null, "ADD_CODES", null, { added, skipped });
-        return { added, skipped };
-      });
-      return send(res, 200, n);
+      return send(res, 200, addCodes(codes, user, "ADD_CODES"));
+    }
+    // The PDF SateNet gives (many vouchers on a page): every code in it goes into the stock.
+    if (p === "/api/data-vouchers/pdf" && method === "PUT") {
+      const buf = await readBody(req, MAX_FILE_BYTES * 3);
+      if (buf.length < 100 || buf.subarray(0, 4).toString("latin1") !== "%PDF") throw new Bad("That file is not a PDF.", 415);
+      let text;
+      try { text = await pdfText(buf); }
+      catch (e) { throw new Bad(e.code === "ENOENT" ? "The server can't read PDFs yet. Run the install command again, then try once more." : "The app couldn't read this PDF. Paste the codes instead.", e.code === "ENOENT" ? 500 : 400); }
+      const codes = codesInText(text);
+      if (!codes.length) throw new Bad("No voucher codes found in this PDF (they look like 12345-67890). Paste the codes instead.");
+      const name = decodeURIComponent(String(req.headers["x-file-name"] || "")).replace(/[^\w .()-]+/g, "").slice(0, 120) || null;
+      return send(res, 200, { ...addCodes(codes, user, "ADD_PDF", { file_name: name }), found: codes.length });
     }
     // One file = one voucher (PDF, JPEG or PNG). The file's own name is kept so admins can tell them apart.
     if (p === "/api/data-vouchers/file" && method === "PUT") {
