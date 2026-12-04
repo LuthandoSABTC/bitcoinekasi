@@ -42,6 +42,9 @@ function init(ctx) {
   const BOOK_DIR = process.env.LESSON_BOOK_DIR || path.join(__dirname, "..", "content");
   const BOOK_FILE = path.join(BOOK_DIR, "lessons-xh-draft.json");
   const settings = () => db.prepare("select * from learn_settings where id = 1").get();
+  // SateNet data vouchers owners buy with sats (server/vouchers.js). Its shackName is filled in below, once signInLabel exists.
+  const shop = require("./vouchers").init({ db, audit, tx, Bad, readJson, send, settings, dataDir,
+    shackName: id => signInLabel(id) || db.prepare("select full_name from owners where id = ?").get(id)?.full_name || "owner" });
 
   /* ---------------------------------------------------------------- pay period of a finished week */
   function payPeriodFor(day) {
@@ -259,10 +262,7 @@ function init(ctx) {
   }
 
   // Where owners pay for SateNet data vouchers, or null when the admin switched it off.
-  function dataShop() {
-    const s = settings();
-    return s.data_address ? { address: s.data_address, voucher_sats: s.data_voucher_sats } : null;
-  }
+  const dataShop = () => shop.shopInfo();
   function myPeriod(ownerId) {
     const s = pay.settings(), period = payPeriodFor(saToday());
     const weeks = pay.weeksEarned(ownerId, period);
@@ -321,6 +321,7 @@ function init(ctx) {
 
     const owner = ownerFromCookie(req);
     if (!owner) throw new Bad("Please sign in. / Ngena kwakhona.", 401);
+    if (p === "/api/learn/data" || p.startsWith("/api/learn/data/")) return shop.ownerRoutes(req, res, p, method, owner);
 
     if (p === "/api/learn/logout" && method === "POST") {
       db.prepare("delete from owner_sessions where token_hash = ?").run(sha256(readCookie(req, OWNER_COOKIE) || ""));
@@ -385,10 +386,10 @@ function init(ctx) {
       for (const f of fs.existsSync(PIC_DIR) ? fs.readdirSync(PIC_DIR) : []) if (f.endsWith(".jpg") && !keep.has(f)) fs.unlinkSync(path.join(PIC_DIR, f));
     } catch (e) { console.error("picture sweep", e); }
   }
-  function readBody(req, limit) {
+  function readBody(req, limit, tooBig = "That picture is too big.") {
     return new Promise((resolve, reject) => {
       let size = 0; const chunks = [];
-      req.on("data", c => { size += c.length; if (size > limit) { reject(new Bad("That picture is too big.", 413)); req.destroy(); } else chunks.push(c); });
+      req.on("data", c => { size += c.length; if (size > limit) { reject(new Bad(tooBig, 413)); req.destroy(); } else chunks.push(c); });
       req.on("end", () => resolve(Buffer.concat(chunks)));
       req.on("error", reject);
     });
@@ -569,6 +570,7 @@ function init(ctx) {
   }
 
   async function adminRoutes(req, res, p, method, user, url) {
+    if (p.startsWith("/api/data-vouchers")) return shop.adminRoutes(req, res, p, method, user, (r, n) => readBody(r, n, "That file is too big (3 MB at most)."));
     if (p === "/api/learn-admin/progress" && method === "GET") return send(res, 200, progressAll());
     let m = p.match(/^\/api\/learn-admin\/owners\/([\w-]{8,64})$/);
     if (m && method === "GET") return send(res, 200, progressOne(m[1]));
@@ -747,7 +749,7 @@ function init(ctx) {
     return undefined;
   }
 
-  return { ownerRoutes, adminRoutes, ownerState, payPeriodFor, progressAll, progressOne, PIC_DIR };
+  return { ownerRoutes, adminRoutes, ownerState, payPeriodFor, progressAll, progressOne, PIC_DIR, shop };
 }
 
 module.exports = { init, weekStart };

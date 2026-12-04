@@ -51,14 +51,76 @@
     if (DEMO) return preview();
     if (params.get("t")) tab = params.get("t");
     shell("learning", `<div class="head"><div><h1>Learning</h1><p class="sub">Loading…</p></div></div>`);
-    const tabs = [["progress", "Owner progress"], ["lessons", "Lessons"], ["settings", "Quiz settings"]];
+    const tabs = [["progress", "Owner progress"], ["lessons", "Lessons"], ["vouchers", "Data vouchers"], ["settings", "Quiz settings"]];
     const tabBar = `<div class="chips" style="margin-bottom:16px" role="tablist">${tabs.map(([k, l]) => `<a class="chip" href="#/learning?t=${k}" role="tab" aria-pressed="${tab === k}" style="text-decoration:none">${l}</a>`).join("")}</div>`;
     try {
       if (tab === "lessons") return await lessonsTab(tabBar);
       if (tab === "settings") return await settingsTab(tabBar);
+      if (tab === "vouchers") return await vouchersTab(tabBar);
       return await progressTab(tabBar);
     } catch (err) { $("#main").innerHTML = `<div class="card"><p class="note">${esc(friendlyError(err))}</p></div>`; }
   };
+
+  // SateNet data vouchers: the stock owners buy from in the owner app, and who got which one.
+  async function vouchersTab(tabBar) {
+    const d = await call("GET", "/api/data-vouchers");
+    const c = d.counts, S = d.settings, B = d.blink;
+    const shack = r => r.shack_no ? `Shack ${r.shack_no}` : "";
+    const what = v => v.code ? `<span class="mono">${esc(v.code)}</span>` : `<a href="/api/data-vouchers/${esc(v.id)}/file">📄 ${esc(v.file_name || "voucher file")}</a>`;
+    const ORD = { pending: ["Waiting for payment", "p-or"], paid: ["Paid", "p-good"], expired: ["Not paid (ran out)", ""] };
+    $("#main").innerHTML = `
+      <div class="head"><div><h1>Learning</h1><p class="sub">SateNet data vouchers owners buy with sats in the owner app ("Buy data"). Paid vouchers go to the owner straight away.</p></div></div>
+      ${tabBar}
+      ${!S ? '<div class="note" style="margin-bottom:16px">Buy data is switched off. Set the "Buy data: pay to" address in Quiz settings.</div>'
+        : !B.configured ? '<div class="note" style="margin-bottom:16px">The Blink key is not on the server, so owners pay the Lightning address by hand and you send vouchers yourself. With the key, the app makes an invoice and hands out vouchers by itself.</div>'
+        : B.error ? `<div class="note" style="margin-bottom:16px">Blink: ${esc(B.error)}</div>`
+        : B.can_receive === false ? '<div class="note" style="margin-bottom:16px">The Blink key can\'t make invoices (it needs the <b>Receive</b> permission). Make a new key in the Blink dashboard with Read, Receive and Write, and put it on the server.</div>' : ""}
+      <div class="stats" style="margin-bottom:16px">
+        <div class="stat hero"><span class="lbl">In stock</span><span class="val">${c.stock}</span><span style="font-size:13px">${S ? `${fmtSats(S.voucher_sats)} sats each` : ""}</span></div>
+        <div class="stat"><span class="lbl">Waiting for payment</span><span class="val">${c.held}</span></div>
+        <div class="stat"><span class="lbl">Given to owners</span><span class="val">${c.given}</span></div></div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+        <form class="card f" id="vcodes"><h2>Add voucher codes</h2>
+          <label class="fld wide">Codes, one per line<textarea name="codes" style="min-height:140px;font-family:var(--mono)" placeholder="1234 5678 9012\n2345 6789 0123"></textarea></label>
+          <div class="actions"><button class="btn" type="submit">Add codes</button></div></form>
+        <form class="card f" id="vfiles"><h2>Add voucher files</h2>
+          <p class="muted" style="margin:0">One file for each voucher: PDF, JPEG or PNG, up to 3 MB. You can choose many files at once. If SateNet gives you one PDF with many vouchers in it, send it to us first so we can split it.</p>
+          <label class="fld wide">Files<input type="file" name="files" accept="application/pdf,image/jpeg,image/png" multiple required></label>
+          <div class="actions"><button class="btn" type="submit">Upload</button><span class="muted" id="vprog" style="font-size:13px"></span></div></form>
+      </div>
+      <div class="card" style="margin-top:16px"><h2>Given to owners</h2>${d.given.length ? `<div class="scroll"><table class="t"><thead><tr><th>Owner</th><th>Voucher</th><th>When</th></tr></thead><tbody>
+        ${d.given.map(v => `<tr><td><a href="#/owner/${esc(v.owner_id || "")}">${esc(v.owner_name || "Name not added yet")}</a><div class="muted" style="font-size:12px">${shack(v)}</div></td><td>${what(v)}</td><td>${esc(when(v.given_at))}</td></tr>`).join("")}
+        </tbody></table></div>` : '<p class="muted" style="margin:0">No vouchers given yet.</p>'}</div>
+      <div class="card" style="margin-top:16px"><h2>Orders</h2>${d.orders.length ? `<div class="scroll"><table class="t"><thead><tr><th>Owner</th><th class="r">Vouchers</th><th class="r">Sats</th><th>Status</th><th>Made</th></tr></thead><tbody>
+        ${d.orders.map(o => `<tr><td>${esc(o.owner_name || "Name not added yet")}<div class="muted" style="font-size:12px">${shack(o)}</div></td><td class="r num">${o.count}</td><td class="r num">${fmtSats(o.amount_sats)}</td>
+          <td><span class="pill ${ORD[o.status][1]}">${ORD[o.status][0]}</span>${o.paid_at ? ` <span class="muted" style="font-size:12px">${esc(when(o.paid_at))}</span>` : ""}</td><td>${esc(when(o.created_at))}</td></tr>`).join("")}
+        </tbody></table></div>` : '<p class="muted" style="margin:0">No orders yet.</p>'}</div>
+      <div class="card" style="margin-top:16px"><h2>In stock</h2>${d.stock.length ? `<div class="list">${d.stock.map(v => `<div class="item"><div class="main"><b>${what(v)}</b><small>Added ${esc(when(v.created_at))}${v.added_by ? " by " + esc(v.added_by) : ""}</small></div>
+          <div class="end"><button class="btn danger small" type="button" data-vdel="${esc(v.id)}">Remove</button></div></div>`).join("")}</div>` : '<p class="muted" style="margin:0">No vouchers in stock. Owners see "No vouchers right now".</p>'}</div>`;
+    $("#vcodes").addEventListener("submit", async e => {
+      e.preventDefault(); const btn = e.target.querySelector("button"); btn.disabled = true;
+      try { const n = await call("POST", "/api/data-vouchers/codes", { codes: e.target.codes.value }); toast(`Added ${n.added} voucher${n.added === 1 ? "" : "s"}${n.skipped ? `, ${n.skipped} already in the list` : ""}.`); route(); }
+      catch (err) { toast(friendlyError(err), true); btn.disabled = false; }
+    });
+    $("#vfiles").addEventListener("submit", async e => {
+      e.preventDefault(); const btn = e.target.querySelector("button"), files = [...e.target.files.files]; btn.disabled = true;
+      let added = 0, skipped = 0;
+      for (const [i, f] of files.entries()) {
+        $("#vprog").textContent = `Uploading ${i + 1} of ${files.length}…`;
+        try {
+          const res = await fetch("/api/data-vouchers/file", { method: "PUT", credentials: "same-origin", headers: { "Content-Type": f.type || "application/octet-stream", "X-PS-Admin": "1", "X-File-Name": encodeURIComponent(f.name) }, body: f });
+          const j = await res.json().catch(() => ({}));
+          if (!res.ok) { toast(`${f.name}: ${j.error || "upload failed"}`, true); continue; }
+          added += j.added; skipped += j.skipped;
+        } catch (err) { toast(`${f.name}: ${friendlyError(err)}`, true); }
+      }
+      toast(`Added ${added} voucher file${added === 1 ? "" : "s"}${skipped ? `, ${skipped} already in the list` : ""}.`); route();
+    });
+    document.querySelectorAll("[data-vdel]").forEach(b => b.addEventListener("click", async () => {
+      if (!confirm("Take this voucher out of the stock? Owners won't get it.")) return;
+      try { await call("DELETE", "/api/data-vouchers/" + b.dataset.vdel); route(); } catch (err) { toast(friendlyError(err), true); }
+    }));
+  }
 
   async function progressTab(tabBar) {
     const d = await call("GET", "/api/learn-admin/progress");

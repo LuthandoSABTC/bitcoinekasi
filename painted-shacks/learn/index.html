@@ -133,6 +133,10 @@ const T = {
     after_cut: d => `Iiveki ozigqibayo emva komhla we-${d} zibalelwa kwinyanga elandelayo.`,
     buy_data: "📶 Thenga i-data", data_title: "Thenga i-data ye-SateNet", data_how: "Hlawula iBitcoin Ekasi ngee-sats zakho. Ivawutsha nganye ye-SateNet ixabisa ",
     data_pick: "Zingaphi iivawutsha?", data_vouchers: n => n === 1 ? "ivawutsha e-1" : `iivawutsha ezi-${n}`, data_pay: s => `Hlawula ${s} sats`,
+    data_mine: "Iivawutsha zam", data_wait: "Silinde intlawulo yakho…", data_ends: x => `Le invoyisi iphela ngo-${x}.`,
+    data_got: "Ufumene iivawutsha zakho! 🎉", data_expired: "Ixesha liphelile. Akukho mali ithathiweyo. Zama kwakhona.", data_empty: "Akukho zivawutsha okwangoku. Zama kamva.",
+    data_auto: "Khetha iivawutsha, uhlawule nge-Lightning. Iivawutsha zakho zivela apha kwangoko.", data_copy_inv: "Kopa i-invoyisi", data_copy_code: "Kopa ikhowudi",
+    data_download: "Khuphela ivawutsha", data_given: d => `Ifunyenwe ${d}`, data_code: "Ikhowudi",
     data_open: "Vula i-wallet yam", data_copy: "Kopa idilesi", data_copied: "Ikopiwe", data_scan: "Okanye skena le khowudi nge-wallet yakho:",
     data_steps: (s, shack) => [`Vula i-wallet yakho, ubhale **${s} sats**.`, `Kwinqaku (comment), bhala **${shack}** ukuze sazi ukuba yeyakho.`, "Ivawutsha yakho ye-SateNet ithunyelwa ngumphathi weBitcoin Ekasi emva kokuba intlawulo ifikile."],
     bonus_got: s => `Kubandakanya i-${s} sats ye-data (iivawutsha ze-SateNet).`, bonus_next: s => `Gqiba iveki enye kule nyanga, ufumane ne-${s} sats ye-data (SateNet).`,
@@ -166,6 +170,10 @@ const T = {
     after_cut: d => `Weeks you finish after ${d} count for next month.`,
     buy_data: "📶 Buy data", data_title: "Buy SateNet data", data_how: "Pay Bitcoin Ekasi with your sats. Each SateNet voucher costs ",
     data_pick: "How many vouchers?", data_vouchers: n => n === 1 ? "1 voucher" : `${n} vouchers`, data_pay: s => `Pay ${s} sats`,
+    data_mine: "My vouchers", data_wait: "Waiting for your payment…", data_ends: x => `This invoice ends at ${x}.`,
+    data_got: "Your vouchers are here! 🎉", data_expired: "Time ran out. No money was taken. Try again.", data_empty: "No vouchers right now. Try later.",
+    data_auto: "Choose your vouchers and pay with Lightning. Your vouchers show here straight away.", data_copy_inv: "Copy invoice", data_copy_code: "Copy code",
+    data_download: "Download voucher", data_given: d => `Got on ${d}`, data_code: "Code",
     data_open: "Open my wallet", data_copy: "Copy address", data_copied: "Copied", data_scan: "Or scan this code with your wallet:",
     data_steps: (s, shack) => [`Open your wallet and type **${s} sats**.`, `In the note (comment), write **${shack}** so we know it's yours.`, "The Bitcoin Ekasi admin sends your SateNet voucher once the payment arrives."],
     bonus_got: s => `Includes ${s} sats for data (SateNet vouchers).`, bonus_next: s => `Finish one week this month to also get ${s} sats for data (SateNet).`,
@@ -423,15 +431,85 @@ function result(r) {
 
 /* ---------- money */
 /* ---------- buy data: the owner pays Bitcoin Ekasi's Lightning address from their own wallet */
+async function copyText(text, btn, label) {
+  try { await navigator.clipboard.writeText(text); }
+  catch { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+  btn.textContent = label + " ✓";
+}
+const qrImg = (text, alt) => {
+  try { const q = qrcode(0, "L"); q.addData(text.toUpperCase()); q.make(); return `<img src="${q.createDataURL(5, 2)}" alt="${esc(alt)}" style="display:block;margin:0 auto;width:240px;height:240px;image-rendering:pixelated;background:#fff;border-radius:12px;padding:8px">`; }
+  catch (e) { return ""; }
+};
+// The owner's vouchers: a code to copy, or a file to download.
+const myVouchers = list => list.length ? `<h2 style="font-size:15px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-top:20px">${t("data_mine")}</h2>
+  <div class="list">${list.map(v => `<div class="item" style="flex-wrap:wrap;gap:10px"><div class="m">${v.code ? `<b class="mono" style="font-size:20px;letter-spacing:.04em;word-break:break-all">${esc(v.code)}</b>` : `<b>📄 ${t("data_download")}</b>`}
+    <small>${t("data_given", day(String(v.given_at).slice(0, 10)))}</small></div>
+    ${v.code ? `<button class="btn ghost" style="width:auto;min-height:44px;padding:8px 14px;font-size:15px" data-code="${esc(v.code)}">${t("data_copy_code")}</button>`
+      : `<a class="btn ghost" style="width:auto;min-height:44px;padding:8px 14px;font-size:15px" href="/api/learn/data/vouchers/${esc(v.id)}/file" download>⬇ ${t("data_download")}</a>`}</div>`).join("")}</div>` : "";
+const wireCodes = () => document.querySelectorAll("[data-code]").forEach(b => b.addEventListener("click", () => copyText(b.dataset.code, b, t("data_copied"))));
+
+let dataPoll = null;
 async function buyData(n) {
-  let m; try { m = await loadMe(true); } catch (e) { return; }
-  const shop = m.data_shop;
+  clearTimeout(dataPoll);
+  let d; try { d = await call("GET", "/api/learn/data"); } catch (e) { return fail(e); }
+  const shop = d.shop;
   if (!shop) { location.hash = "#/money"; return; }
+  if (!shop.auto) return buyDataByAddress(n, shop, d.vouchers);
+  if (d.open) return dataInvoice(d.open, d.vouchers);
+  const max = shop.available || 0;
+  n = [1, 2, 4].includes(Number(n)) && Number(n) <= max ? Number(n) : [4, 2, 1].find(k => k <= max) || 1;
+  render(`<h1>${t("data_title")}</h1>
+    <div class="card"><p style="margin:0 0 12px">${t("data_auto")} ${t("data_how")}${sats(shop.voucher_sats)} sats.</p>
+      ${max ? `<h2>${t("data_pick")}</h2>
+      <div class="row" style="flex-wrap:wrap">${[1, 2, 4].map(k => k <= max ? `<a class="btn ${k === n ? "" : "ghost"}" style="flex:1;flex-direction:column;gap:2px;min-width:90px" href="#/data/${k}">${t("data_vouchers", k)}<small>${sats(k * shop.voucher_sats)} sats</small></a>`
+        : `<span class="btn ghost" style="flex:1;flex-direction:column;gap:2px;min-width:90px;opacity:.4">${t("data_vouchers", k)}<small>${sats(k * shop.voucher_sats)} sats</small></span>`).join("")}</div>
+      <button class="btn" id="paynow" style="margin-top:14px">⚡ ${t("data_pay", sats(n * shop.voucher_sats))}</button>`
+      : `<div class="note" style="margin:0">${t("data_empty")}</div>`}</div>
+    ${myVouchers(d.vouchers)}`, "#/money");
+  wireCodes();
+  $("#paynow")?.addEventListener("click", async e => {
+    e.target.disabled = true;
+    try { dataInvoice(await call("POST", "/api/learn/data/orders", { count: n }), d.vouchers); }
+    catch (err) { toast(err.message, true); e.target.disabled = false; }
+  });
+}
+
+// An open invoice: the owner pays it in their wallet; the page checks every few seconds until the vouchers arrive.
+function dataInvoice(o, mine) {
+  clearTimeout(dataPoll);
+  if (o.status === "paid") {
+    render(`<h1>${t("data_title")}</h1><div class="card done-card" style="text-align:center"><div style="font-size:44px;line-height:1.2">📶</div><p style="font-size:22px;font-weight:800;margin:8px 0 0">${t("data_got")}</p></div>
+      ${myVouchers(o.vouchers)}<a class="btn ghost" style="margin-top:14px" href="#/money">${t("go_home")}</a>`, "#/money");
+    return wireCodes();
+  }
+  if (o.status === "expired") {
+    render(`<h1>${t("data_title")}</h1><div class="note">${t("data_expired")}</div><a class="btn" href="#/data">${t("buy_data")}</a>${myVouchers(mine || [])}`, "#/money");
+    return wireCodes();
+  }
+  const ends = new Date(o.expires_at).toLocaleTimeString(lang === "en" ? "en-ZA" : "xh-ZA", { hour: "2-digit", minute: "2-digit", hour12: false });
+  render(`<h1>${t("data_title")}</h1>
+    <div class="card" style="text-align:center"><div class="big" style="font-size:30px">${sats(o.amount_sats)} sats</div><div class="muted">${t("data_vouchers", o.count)}</div>
+      <a class="btn" style="margin-top:14px" href="lightning:${esc(o.payment_request)}">⚡ ${t("data_open")}</a>
+      <p class="muted" style="margin:16px 0 8px;font-size:15px">${t("data_scan")}</p>${qrImg(o.payment_request, "Lightning invoice")}
+      <button class="btn ghost" id="copyinv" style="margin-top:14px">${t("data_copy_inv")}</button>
+      <p style="margin:14px 0 0;font-weight:600">⏳ ${t("data_wait")}</p><p class="muted" style="margin:4px 0 0;font-size:14px">${t("data_ends", ends)}</p></div>
+    ${myVouchers(mine || [])}`, "#/money");
+  wireCodes();
+  $("#copyinv").addEventListener("click", e => copyText(o.payment_request, e.target, t("data_copied")));
+  const poll = async () => {
+    if (!location.hash.startsWith("#/data")) return;
+    try { const x = await call("GET", `/api/learn/data/orders/${o.id}`); if (x.status !== "pending") return dataInvoice(x, mine); } catch (e) {}
+    dataPoll = setTimeout(poll, 3000);
+  };
+  dataPoll = setTimeout(poll, 3000);
+}
+
+// Without the Blink key on the server: pay the Lightning address by hand and the admin sends the voucher.
+function buyDataByAddress(n, shop, mine) {
   n = [1, 2, 4].includes(Number(n)) ? Number(n) : 4;
   const total = n * shop.voucher_sats, uri = "lightning:" + shop.address;
+  const m = me || {};
   const shack = m.shacks?.length ? t("shack", m.shacks[0]) : (m.name || "");
-  let qr = "";
-  try { const q = qrcode(0, "M"); q.addData(uri.toUpperCase()); q.make(); qr = q.createDataURL(6, 2); } catch (e) {}
   const bold = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   render(`<h1>${t("data_title")}</h1>
     <div class="card"><p style="margin:0 0 12px">${t("data_how")}${sats(shop.voucher_sats)} sats.</p>
@@ -442,13 +520,10 @@ async function buyData(n) {
       <a class="btn" href="${esc(uri)}">⚡ ${t("data_open")} · ${t("data_pay", sats(total))}</a>
       <div class="mono" style="font-weight:700;text-align:center;margin:14px 0 8px;word-break:break-all">${esc(shop.address)}</div>
       <button class="btn ghost" id="copyaddr">${t("data_copy")}</button>
-      ${qr ? `<p class="muted" style="margin:16px 0 8px;font-size:15px">${t("data_scan")}</p><img src="${qr}" alt="QR: ${esc(shop.address)}" style="display:block;margin:0 auto;width:220px;height:220px;image-rendering:pixelated;background:#fff;border-radius:12px;padding:8px">` : ""}
-    </div>`, "#/money");
-  $("#copyaddr").addEventListener("click", async e => {
-    try { await navigator.clipboard.writeText(shop.address); }
-    catch { const ta = document.createElement("textarea"); ta.value = shop.address; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
-    e.target.textContent = t("data_copied") + " ✓";
-  });
+      <p class="muted" style="margin:16px 0 8px;font-size:15px">${t("data_scan")}</p>${qrImg(uri, "QR: " + shop.address)}
+    </div>${myVouchers(mine || [])}`, "#/money");
+  wireCodes();
+  $("#copyaddr").addEventListener("click", e => copyText(shop.address, e.target, t("data_copied")));
 }
 
 async function money() {

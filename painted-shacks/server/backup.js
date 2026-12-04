@@ -48,3 +48,16 @@ if (fs.existsSync(PIC_DIR)) {
   }
 }
 console.log("Lesson pictures copied to backup:", pics);
+
+// SateNet voucher files (one PDF or picture per voucher): same idea.
+const VOUCHER_DIR = process.env.VOUCHER_DIR || path.join(path.dirname(DB_PATH), "vouchers");
+let vouchers = 0;
+if (fs.existsSync(VOUCHER_DIR)) {
+  const dst = path.join(DIR, "vouchers");
+  fs.mkdirSync(dst, { recursive: true });
+  for (const f of fs.readdirSync(VOUCHER_DIR)) {
+    if (!/\.(pdf|jpg|png)$/.test(f) || fs.existsSync(path.join(dst, f))) continue;
+    fs.copyFileSync(path.join(VOUCHER_DIR, f), path.join(dst, f)); vouchers++;
+  }
+}
+console.log("Voucher files copied to backup:", vouchers);

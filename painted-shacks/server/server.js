@@ -698,6 +698,7 @@ const partner = partnerView.init({ db, send, Bad, readJson, hashPassword, checkP
 
 if (require.main === module) {
   pay.startTimers();
+  learn.shop.startTimers();
   http.createServer(async (req, res) => {
     try { await handle(req, res); }
     catch (e) {
