@@ -22,7 +22,7 @@
             { group: "not", label: "Under review", count: 1, desc: "Being talked through with the logo's owner." }],
     sum: [["Received in 2026", "6,100,000"], ["Paid out in 2026", "−3,385,000"]], held: "2,715,000",
     spend: [["Families", 80, "2.7M", "Monthly payouts in sats to every family in the program."],
-            ["Paint and upkeep", 20, "685k", "Paint, brushes and labour for new and repainted walls."]],
+            ["Paint and upkeep", 20, "685k", "Paint, brushes."]],
     // Ledger lines of kinds the apps don't record (costs, donations, carry-over). Monthly payouts are used only if the app has none yet.
     costs: [["2026-09-30", "Repaint for a new partner wall", 0, 85000],
             ["2026-08-12", "Annual repaint: paint, brushes, labour", 0, 460000], ["2026-05-19", "Donation", 250000, 0],
@@ -158,7 +158,7 @@
     }
     $("m-real").innerHTML = "Real so far: <b>" + n(M.received_sats) + " sats</b> received from partners in " + y +
       " and <b>" + n(M.paid_to_families_sats) + " sats</b> paid to families through the app.";
-    const CAT = { paint: ["Paint and upkeep", "Paint, brushes and labour for new and repainted walls."],
+    const CAT = { paint: ["Paint and upkeep", "Paint, brushes."],
                   other: ["Other costs", ""] };
     let spend = D.spend;
     if (realMoney) {
