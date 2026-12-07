@@ -232,6 +232,36 @@ function init({ db, pay, learn, send, Bad }) {
       not_passed: yearInsp.filter(i => i.clean && i.clean !== "yes").length, no_clean_answer: yearInsp.filter(i => !i.clean).length,
       shacks: new Set(yearInsp.map(i => i.shack_id)).size,
       latest_good: good, latest_of: latest.length };
+    /* -------------------------------------------------------------- wall map: every wall by section, with its latest condition */
+    // Public on purpose (Luthando, 7 Dec 2026: one page instead of report + live view). Per wall only: number, logo, section,
+    // the wall's own condition from the last inspection and that day. Never the family, cleaning results or inspection notes.
+    const latestBy = new Map(latest.map(r => [r.shack_id, r]));
+    const photoBy = new Map(db.prepare("select shack_id, id from wall_photos").all().map(r => [r.shack_id, r.id]));
+    const secOf = area => {                      // "Izinyoka" goes with "Zinyoka": the admin list of sections decides the name
+      const k = keyOf(area); if (!k) return null;
+      const m = map.sections.find(x => { const q = keyOf(x.name); return q && (q === k || k.includes(q) || q.includes(k)); });
+      return m ? m.name : area.trim();
+    };
+    const wallState = s => {
+      if (s.status === "free_wall" || s.status === "to_replace" || !s.sponsor_id) return "open";
+      const l = latestBy.get(s.id);
+      if (s.status === "needs_repaint" || (l && l.result === "repaint")) return "repaint";
+      return l ? l.result : "unchecked";        // good | touch_up | unchecked
+    };
+    const mapGroups = new Map(map.sections.map(m => [m.name, []]));
+    for (const s of shacks) {
+      const name = secOf(s.area) || "";
+      if (!mapGroups.has(name)) mapGroups.set(name, []);
+      const l = latestBy.get(s.id), state = wallState(s);
+      mapGroups.get(name).push({ no: s.shack_no, logo: state === "open" && s.status === "free_wall" ? null : s.sponsor || null, state,
+        checked_on: l ? l.inspected_on : null, photo: photoBy.get(s.id) || null });
+    }
+    const wallMap = { place: map.place_name,
+      sections: [...mapGroups].filter(([, w]) => w.length).sort((a, b) => (a[0] ? 0 : 1) - (b[0] ? 0 : 1))
+        .map(([name, walls], i) => { const m = map.sections.find(x => x.name === name);
+          return { name: name || null, walls, lat: m ? m.lat : null, lng: m ? m.lng : null }; }),
+      counts: Object.fromEntries(["good", "touch_up", "repaint", "unchecked", "open"].map(k => [k, shacks.filter(s => wallState(s) === k).length])) };
+
     const accountability = {
       year,
       walls: WALL_KINDS.map(k => ({ ...k, count: wallCount.get(k.key) || 0 })),
@@ -311,6 +341,7 @@ function init({ db, pay, learn, send, Bad }) {
       // Logo pictures uploaded in admin, by logo name.
       logos: Object.fromEntries(db.prepare("select sp.name, l.id, l.type from sponsor_logos l join sponsors sp on sp.id = l.sponsor_id").all()
         .map(r => [r.name, "/api/public/logo/" + r.id + (r.type === "image/png" ? ".png" : ".jpg")])),
+      wall_map: wallMap,
       sponsors: [...sponsorWalls.values()].sort((a, b) => b.walls - a.walls || a.name.localeCompare(b.name)),
       accountability,
     };

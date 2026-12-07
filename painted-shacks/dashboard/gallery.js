@@ -93,5 +93,14 @@
     else if (dy > 90 && Math.abs(dy) > Math.abs(dx) * 1.5) close(); // swipe down closes
   }, { passive: true });
 
-  window.PSGallery = { set };
+  // Open one wall's photo from elsewhere on the page (the wall map), with next/previous over all photos.
+  function openId(id) {
+    filter = "all"; showAll = false;
+    for (const b of $("photofilter").children) b.setAttribute("aria-pressed", String(b.dataset.f === "all"));
+    draw();
+    const k = view.findIndex(p => p.id === id);
+    if (k >= 0) open(k);
+  }
+
+  window.PSGallery = { set, openId };
 })();

@@ -215,8 +215,10 @@
     }).join("") || '<p class="empty">Partners show here once their payment is recorded.</p>';
 
     // Wall photos (one per shack), named by the logo only, grouped like the walls card. Drawn by gallery.js.
-    if (window.PSGallery) PSGallery.set((d.wall_photos || []).map(w => ({ src: w.src, thumb: w.thumb, label: w.label,
+    if (window.PSGallery) PSGallery.set((d.wall_photos || []).map(w => ({ id: w.id, src: w.src, thumb: w.thumb, label: w.label,
       group: w.kind === "open" ? "open" : kindOf({ name: w.label, kind: w.kind }) })));
+
+    wallMap(d.wall_map);
 
     $("q-card").hidden = !R.questions.length;
     $("q-list").innerHTML = R.questions.map(q => "<li>" + esc(q) + "</li>").join("");
@@ -224,6 +226,40 @@
     $("updated").textContent = "Numbers updated " + new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Johannesburg", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(d.generated_at)) + " (South Africa time).";
     $("app").setAttribute("aria-busy", "false");
   }
+
+  // Every wall by section, coloured by its latest condition (wall_map from the server: number, logo, condition, photo only).
+  const ST = { good: ["Good condition", "--st-good", "Good"], touch_up: ["Needs a touch-up", "--st-touch", "Touch-up"], repaint: ["Needs a repaint", "--st-repaint", "Repaint"],
+               unchecked: ["Not checked yet", "--st-none", "Not checked"], open: ["Open for a new partner", "--brand", "Open wall"] };
+  const LETTERS = "ABCDEFGH";
+  function wallMap(m) {
+    if (!m || !m.sections || !m.sections.length) return;
+    const total = m.sections.reduce((a, s) => a + s.walls.length, 0);
+    $("wm-desc").textContent = "All " + n(total) + " walls in " + (m.place || "JCC Camp").split(",")[0] + " by section, with each wall's condition from the team's last inspection." +
+      (m.sections.some(s => s.walls.some(w => w.photo)) ? " Tap a wall to see its photo." : "");
+    $("wm-legend").innerHTML = Object.keys(ST).filter(k => m.counts[k] || k === "good").map(k =>
+      '<li><span class="wm-dot' + (k === "open" ? " open" : "") + '" style="--c:var(' + ST[k][1] + ')"></span>' + ST[k][0] + " <b>" + n(m.counts[k]) + "</b></li>").join("");
+    const gmaps = (lat, lng) => "https://www.google.com/maps/@?api=1&map_action=map&center=" + lat + "," + lng + "&zoom=18&basemap=satellite";
+    let li = 0;
+    $("wm-secs").innerHTML = m.sections.map(s => {
+      const let_ = s.name ? LETTERS[li++] || "" : "";
+      const head = '<h3>' + (let_ ? '<span class="let">' + let_ + "</span>" : "") + esc(s.name || "Not in a section yet") + " <small>" + plural(s.walls.length, "wall") + "</small>" +
+        (s.lat != null ? '<a href="' + esc(gmaps(s.lat, s.lng)) + '" target="_blank" rel="noopener">Google Maps ↗</a>' : "") + "</h3>";
+      const tiles = s.walls.map(w => {
+        const st = ST[w.state] || ST.unchecked, when = w.checked_on && w.state !== "open" ? day(w.checked_on).replace(/ \d{4}$/, "") : "";
+        const label = "Wall " + w.no + (w.logo ? ", " + w.logo : "") + ": " + st[0].toLowerCase() + (w.checked_on && w.state !== "open" ? ", checked " + day(w.checked_on) : "");
+        const inner = '<span class="no">' + w.no + (w.logo && LOGOS[w.logo] ? '<img src="' + esc(LOGOS[w.logo]) + '" alt="" loading="lazy">' : "") + "</span>" +
+          '<span class="lg">' + esc(w.logo || "Open wall") + '</span><span class="st">' + esc(st[2]) + (when ? '<span class="d"> · ' + esc(when) + "</span>" : "") + "</span>";
+        const attrs = ' class="wm-w' + (w.state === "open" ? " open" : "") + '" style="--c:var(' + st[1] + ')" title="' + esc(label) + '"';
+        return w.photo ? '<button type="button"' + attrs + ' data-photo="' + esc(w.photo) + '" aria-label="' + esc(label + ". Open photo") + '">' + inner + "</button>"
+                       : "<div" + attrs + ' role="img" aria-label="' + esc(label) + '">' + inner + "</div>";
+      }).join("");
+      return '<div class="wm-sec">' + head + '<div class="wm-grid">' + tiles + "</div></div>";
+    }).join("");
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest("#wm-secs button[data-photo]");
+    if (b && window.PSGallery && PSGallery.openId) PSGallery.openId(b.dataset.photo);
+  });
 
   function cols(list, mx) {
     $("l-cols").innerHTML = list.map(([label, v]) => "<div><b>" + (v || "") + '</b><i style="height:' + Math.max(1, Math.round(v / mx * 100)) + '%"></i><span>' + label + "</span></div>").join("");

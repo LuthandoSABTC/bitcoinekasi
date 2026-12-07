@@ -84,6 +84,12 @@ test("no names, phones, notes, private addresses or hidden payments; public numb
   assert.deepEqual(Object.keys(lesson.shack).sort(), ["logo", "shack_no"]);
   assert.ok(d.sponsors.find(s => s.name === "Fedi").walls === 2);
   assert.equal(d.sponsors.find(s => s.name === "Secret Sponsor").website, null, "only web links");
+  // Wall map: every wall with its own condition only (number, logo, state, day, photo), counts add up to the walls.
+  const walls = d.wall_map.sections.flatMap(s => s.walls);
+  assert.equal(walls.length, 4, "removed walls are left out");
+  for (const w of walls) assert.deepEqual(Object.keys(w).sort(), ["checked_on", "logo", "no", "photo", "state"]);
+  assert.equal(Object.values(d.wall_map.counts).reduce((x, y) => x + y, 0), 4);
+  assert.equal(d.wall_map.counts.good, 1); assert.equal(d.wall_map.counts.touch_up, 1);
 });
 
 test("read only", async () => {
