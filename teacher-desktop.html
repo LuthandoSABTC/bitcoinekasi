@@ -3421,15 +3421,14 @@ function renderProfiles() {
 }
 
 // ══════════════════════════════════════════════════════════════
-// STAFF MANAGEMENT — 1300 sats/hour, Mon-Fri
+// STAFF MANAGEMENT — 1300 sats/hour, every day incl. Sat & Sun
 // ══════════════════════════════════════════════════════════════
 const STAFF_SATS_PER_HOUR = 1300;
 var staffMembers = [];
 var staffPayStatus = {};
 
 function isStaffDay() {
-  var day = new Date().getDay();
-  return day >= 1 && day <= 5;
+  return true; // staff can log hours any day, including Saturday & Sunday
 }
 
 async function loadStaff() {
@@ -3462,25 +3461,20 @@ function renderStaff() {
   var selDate = new Date(selectedStaffDate + "T00:00:00");
   var isToday = selectedStaffDate === toLocalDateStr(new Date());
   var dayNum = selDate.getDay();
-  var isWorkDay = dayNum >= 1 && dayNum <= 5;
+  var isWorkDay = true; // staff work days now include Saturday & Sunday
 
+  // Build date picker: the last 7 days up to today (so last Saturday & Sunday
+  // can still be logged on Monday/Tuesday)
   if (dateEl) {
-    var today = new Date();
-    var todayDay = today.getDay();
-    var monday = new Date(today);
-    monday.setDate(today.getDate() - (todayDay === 0 ? 6 : todayDay - 1));
-
     var pickerHtml = '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">';
     pickerHtml += '<span style="font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:1px">Log hours for:</span>';
-    var shortDays = ["Mon","Tue","Wed","Thu","Fri"];
-    for (var i = 0; i < 5; i++) {
-      var d = new Date(monday);
-      d.setDate(monday.getDate() + i);
+    var shortDays = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+    for (var i = 6; i >= 0; i--) {
+      var d = new Date();
+      d.setDate(d.getDate() - i);
       var dStr = toLocalDateStr(d);
-      var isPast = dStr <= toLocalDateStr(new Date());
-      if (!isPast) continue;
       var isSelected = dStr === selectedStaffDate;
-      pickerHtml += '<button onclick="selectStaffDate(\'' + dStr + '\')" style="padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:JetBrains Mono,monospace;border:1px solid ' + (isSelected ? "#3b82f6" : "var(--border2)") + ';background:' + (isSelected ? "rgba(59,130,246,0.2)" : "var(--bg3)") + ';color:' + (isSelected ? "#3b82f6" : "var(--text2)") + '">' + shortDays[i] + " " + d.getDate() + '</button>';
+      pickerHtml += '<button onclick="selectStaffDate(\'' + dStr + '\')" style="padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:JetBrains Mono,monospace;border:1px solid ' + (isSelected ? "#3b82f6" : "var(--border2)") + ';background:' + (isSelected ? "rgba(59,130,246,0.2)" : "var(--bg3)") + ';color:' + (isSelected ? "#3b82f6" : "var(--text2)") + '">' + shortDays[d.getDay()] + " " + d.getDate() + '</button>';
     }
     pickerHtml += '</div>';
     dateEl.innerHTML = pickerHtml;
@@ -3503,9 +3497,9 @@ function renderStaff() {
     var todayD = new Date();
     var todayDayNum = todayD.getDay();
     var monD = new Date(todayD);
-    monD.setDate(todayD.getDate() - (todayDayNum === 0 ? 6 : todayDayNum - 1));
+    monD.setDate(todayD.getDate() - ((todayDayNum + 1) % 7)); // pay week starts Saturday (Sat → Fri payday)
     var monStr2 = toLocalDateStr(monD);
-    var friStr2 = toLocalDateStr(new Date(monD.getTime() + 4*86400000));
+    var friStr2 = toLocalDateStr(new Date(monD.getTime() + 6*86400000)); // Sat → Fri
     var weekHours2 = 0;
     Object.keys(s.att).forEach(function(d) { if (d >= monStr2 && d <= friStr2) weekHours2 += s.att[d]; });
     var weekEarned2 = Math.round(weekHours2 * STAFF_SATS_PER_HOUR);
