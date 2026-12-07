@@ -375,3 +375,11 @@ test("buy data: owners see where to pay for SateNet vouchers; an admin can chang
   me = (await api("owner", "GET", "/api/learn/me")).data;
   assert.deepEqual(me.data_shop, { address: "bitcoinekasi@blink.sv", voucher_sats: 600, auto: true, available: 0 }, "owners see sats only, no rand");
 });
+
+test("the sign-in list shows every shack; one without a PIN is marked", async () => {
+  q("insert into shacks(id, shack_no) values ('shk00077', 77)").run();
+  const list = (await api("anon", "GET", "/api/learn/shacks")).data.shacks;
+  assert.deepEqual(list.find(s => s.no === 77), { no: 77, label: "Shack 77", ready: false });
+  assert.ok(list.some(s => s.no === 12 && s.ready === undefined), "shacks with a PIN are ready");
+  q("delete from shacks where id = 'shk00077'").run();
+});

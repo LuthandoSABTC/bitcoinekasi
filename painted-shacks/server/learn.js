@@ -277,10 +277,13 @@ function init(ctx) {
     // Practice mode: anyone can open the first weeks' lessons and try the quiz. Nothing is saved and no sats are earned.
     if (p.startsWith("/api/learn/demo")) return demoRoutes(req, res, p, method);
     if (p === "/api/learn/shacks" && method === "GET") {
-      const rows = db.prepare(`select s.shack_no, s.name, sp.name sponsor from shacks s join owners o on o.id = s.owner_id
-          join owner_logins l on l.owner_id = o.id left join sponsors sp on sp.id = s.sponsor_id
-          where o.active = 1 and l.disabled = 0 and s.status <> 'removed' order by s.shack_no`).all();
-      return send(res, 200, { shacks: rows.map(s => ({ no: s.shack_no, label: shackLabel(s) })) }, { "Cache-Control": "no-store" });
+      // Every shack is listed. One whose owner can't sign in yet (no owner, no PIN, blocked) is marked so the app can say "ask for a PIN".
+      const rows = db.prepare(`select s.shack_no, s.name, sp.name sponsor,
+            (o.id is not null and o.active = 1 and l.owner_id is not null and l.disabled = 0) ready
+          from shacks s left join owners o on o.id = s.owner_id left join owner_logins l on l.owner_id = o.id
+          left join sponsors sp on sp.id = s.sponsor_id
+          where s.status <> 'removed' order by s.shack_no`).all();
+      return send(res, 200, { shacks: rows.map(s => ({ no: s.shack_no, label: shackLabel(s), ...(s.ready ? {} : { ready: false }) })) }, { "Cache-Control": "no-store" });
     }
     if (p === "/api/learn/login" && method === "POST") {
       const ip = clientIp(req), tries = ipLimited(ip);

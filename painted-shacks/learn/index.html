@@ -127,7 +127,7 @@ const T = {
   xh: {
     app: "Funda i-Bitcoin", sub: "Painted Shacks · Bitcoin Ekasi",
     signin: "Ngena", who: "Ishack yakho", pick: "Khetha ishack yakho", use_phone: "Ngena ngenombolo yefowuni", use_list: "Khetha ishack yakho kuluhlu", phone: "Inombolo yefowuni yakho",
-    pin: "I-PIN yakho", pin_hint: "Amanani ama-4 owanikwe ngumphathi", nopin: "Awunayo i-PIN? Cela umphathi weBitcoin Ekasi.", demo: "Zama isifundo somzekelo", demo_title: "Umzekelo", demo_pick: "Khetha isifundo uzame indlela i-app esebenza ngayo.", demo_note: "Lo ngumzekelo wokuziqhelanisa. Akukho nto igcinwayo, akukho sats zifumanekayo.", demo_passed: "Uphumelele kumzekelo! Xa izifundo ziqala, ufumana i-7,000 sats ngeveki nganye oyigqibayo.", demo_back: "Buyela ekungeneni", demo_none: "Akukho zifundo zomzekelo okwangoku.",
+    pin: "I-PIN yakho", pin_hint: "Amanani ama-4 owanikwe ngumphathi", nopin: "Awunayo i-PIN? Cela umphathi weBitcoin Ekasi.", shack_nopin: "Le shack ayikabi nayo i-PIN. Cela iBitcoin Ekasi ikunike i-PIN yakho.", demo: "Zama isifundo somzekelo", demo_title: "Umzekelo", demo_pick: "Khetha isifundo uzame indlela i-app esebenza ngayo.", demo_note: "Lo ngumzekelo wokuziqhelanisa. Akukho nto igcinwayo, akukho sats zifumanekayo.", demo_passed: "Uphumelele kumzekelo! Xa izifundo ziqala, ufumana i-7,000 sats ngeveki nganye oyigqibayo.", demo_back: "Buyela ekungeneni", demo_none: "Akukho zifundo zomzekelo okwangoku.",
     hello: n => n ? `Molo, ${n}` : "Molo!", month: m => `Imali ka-${m}`, earned: "sats ozifumeneyo",
     of_max: (w, m, s) => `${w} kwiiveki ezi-${m} · ukuya kuthi ga kwi-${s} sats`, payday: d => `Ihlawulwa ngoLwesihlanu ${d}`,
     after_cut: d => `Iiveki ozigqibayo emva komhla we-${d} zibalelwa kwinyanga elandelayo.`,
@@ -167,7 +167,7 @@ const T = {
   en: {
     app: "Learn Bitcoin", sub: "Painted Shacks · Bitcoin Ekasi",
     signin: "Sign in", who: "Your shack", pick: "Choose your shack", use_phone: "Sign in with your phone number", use_list: "Choose your shack from the list", phone: "Your phone number",
-    pin: "Your PIN", pin_hint: "The 4 numbers the admin gave you", nopin: "No PIN? Ask the Bitcoin Ekasi admin.", demo: "Try a practice lesson", demo_title: "Practice", demo_pick: "Choose a lesson to see how the app works.", demo_note: "This is practice. Nothing is saved and no sats are earned.", demo_passed: "You passed the practice! When lessons start, you earn 7,000 sats for each week you finish.", demo_back: "Back to sign in", demo_none: "No practice lessons yet.",
+    pin: "Your PIN", pin_hint: "The 4 numbers the admin gave you", nopin: "No PIN? Ask the Bitcoin Ekasi admin.", shack_nopin: "This shack has no PIN yet. Ask Bitcoin Ekasi to give you your PIN.", demo: "Try a practice lesson", demo_title: "Practice", demo_pick: "Choose a lesson to see how the app works.", demo_note: "This is practice. Nothing is saved and no sats are earned.", demo_passed: "You passed the practice! When lessons start, you earn 7,000 sats for each week you finish.", demo_back: "Back to sign in", demo_none: "No practice lessons yet.",
     hello: n => n ? `Hello, ${n}` : "Hello!", month: m => `${m} money`, earned: "sats earned",
     of_max: (w, m, s) => `${w} of ${m} weeks · up to ${s} sats`, payday: d => `Paid on Friday ${d}`,
     after_cut: d => `Weeks you finish after ${d} count for next month.`,
@@ -271,8 +271,13 @@ function loginView(msg) {
     if (!shacks.length) return phoneBox();
     $("#whobox").innerHTML = `<label class="f">${t("who")}<select name="who" required autocomplete="username">
         <option value="">${t("pick")}</option>${shacks.map(s => `<option value="${s.no}" ${String(s.no) === saved ? "selected" : ""}>${esc(s.label)}</option>`).join("")}</select></label>
+      <div class="note" id="nopinnote" hidden style="margin:0 0 12px">${t("shack_nopin")}</div>
       <p class="center" style="margin:0 0 12px"><a href="#" id="usephone">${t("use_phone")}</a></p>`;
     $("#usephone").addEventListener("click", e => { e.preventDefault(); phoneBox(); });
+    // A shack without a PIN yet: say so instead of letting the owner type PINs that can't work.
+    const sel = $("#whobox select"), check = () => { const s = shacks.find(x => String(x.no) === sel.value), no = !!s && s.ready === false;
+      $("#nopinnote").hidden = !no; $("#login button[type=submit]").disabled = no; };
+    sel.addEventListener("change", check); check();
   };
   listBox();
   $("#login").addEventListener("submit", async e => {
