@@ -715,6 +715,22 @@ function open(file) {
       db.prepare("insert into wall_photos(shack_id, id, file, bytes) values (?,?,?,?)").run(wall.id, id, rel, fs.statSync(path.join(photoDir, rel)).size);
       db.prepare("insert into data_fixes(key) values (?)").run(key);
     }
+    // 2026-12-08 (Luthando): a new photo of the Aqua & JAN3 wall (sunset). Swaps it in on a server that already shows the
+    // old one, under a new id so phones don't keep the old picture from their cache. A new install gets it from the seed above.
+    fixOnce("2026-12-08-aqua-photo", () => {
+      const names = (seeds.find(x => x.file === "jan3") || { names: [] }).names.map(norm);
+      const wall = db.prepare(`select s.id, sp.name, w.file from shacks s join sponsors sp on sp.id = s.sponsor_id
+          join wall_photos w on w.shack_id = s.id where s.status <> 'removed' order by s.shack_no`).all().find(w => names.includes(norm(w.name)));
+      if (!wall) return;
+      const id = require("node:crypto").randomBytes(12).toString("base64url"), rel = `public/${id}.jpg`;
+      try {
+        fs.copyFileSync(path.join(seedDir, "jan3.jpg"), path.join(photoDir, rel));
+        fs.copyFileSync(path.join(seedDir, "jan3.t.jpg"), path.join(photoDir, `public/${id}.t.jpg`));
+      } catch (e) { console.error("Aqua photo not swapped:", e.message); return; }
+      db.prepare("update wall_photos set id = ?, file = ?, bytes = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') where shack_id = ?")
+        .run(id, rel, fs.statSync(path.join(photoDir, rel)).size, wall.id);
+      for (const f of [wall.file, wall.file.replace(/\.jpg$/, ".t.jpg")]) if (f !== rel) try { fs.unlinkSync(path.join(photoDir, f)); } catch {}
+    });
   }
   return db;
 }
