@@ -274,6 +274,7 @@ const I = {
   wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M16 13h2M3 10h18"/></svg>',
   back: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   out: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>'
 };
 const NAV = [["home", "Overview", I.home], ["shacks", "Shacks", I.shack], ["owners", "Owners", I.user], ["sponsors", "Sponsors", I.star], ["funding", "Funding", I.wallet]];
@@ -291,6 +292,7 @@ function shell(active, body) {
         <div class="brand"><img src="${LOGO}" alt=""><div><b>Painted Shacks</b><small>Admin</small></div></div>
         ${links()}
         <div class="spacer"></div>
+        <a class="navbtn" href="#/history" ${active === "history" ? 'aria-current="page"' : ""}>${I.clock}<span>Change record</span></a>
         <a class="navbtn" href="#/settings" ${active === "settings" ? 'aria-current="page"' : ""}>${I.gear}<span>Settings</span></a>
         <div class="who-am-i">Signed in as ${esc(me?.name)}</div>
         <button class="navbtn" id="signout">${I.out}<span>Sign out</span></button>
@@ -766,6 +768,11 @@ pages.settings = () => {
       <div id="newpw"></div>
     </div>
     <div class="card">
+      <h2>Change record</h2>
+      <p class="muted" style="margin:0">See every change made in this app: who did it, when, and what it was before.</p>
+      <div class="actions"><a class="btn ghost" href="#/history">Open change record</a></div>
+    </div>
+    <div class="card">
       <h2>Backups</h2>
       <p class="muted" style="margin:0">The server saves a copy of the database every night and keeps 30 days. Download a copy now and then to keep one off the server too.</p>
       <div class="actions"><a class="btn ghost" href="/api/backup" download>Download backup</a></div>
@@ -1190,5 +1197,6 @@ document.addEventListener("DOMContentLoaded", async function boot() {
 <script src="payments.js"></script>
 <script src="/learn/lesson-render.js"></script>
 <script src="learning.js"></script>
+<script src="history.js"></script>
 </body>
 </html>

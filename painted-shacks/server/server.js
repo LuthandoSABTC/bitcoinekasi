@@ -263,6 +263,9 @@ async function handle(req, res) {
   if (await wallPhotoRoutes(req, res, p, method)) return;
   if (await logoRoutes(req, res, p, method)) return;
 
+  // Change record: who changed what, and when (read only).
+  if (p === "/api/audit" && method === "GET") return send(res, 200, auditList(url));
+
   if (p === "/api/data" && method === "GET") {
     const out = {};
     for (const t of Object.keys(T)) out[t] = db.prepare(`select * from ${t}`).all().map(toJson);
@@ -608,6 +611,62 @@ async function inspectorRoutes(req, res, p, method, user, url) {
     return send(res, 200, buf, { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=2592000, immutable" });
   }
   return undefined;
+}
+
+/* ------------------------------------------------------------------ change record (audit_log, read only) */
+// Secrets never leave the server, even to admins.
+const SECRET_KEY = /hash|password|passwd|\bpin\b|pin_|token|secret|api_?key|blink_key/i;
+function auditValue(json) {
+  if (!json) return null;
+  let v; try { v = JSON.parse(json); } catch { return null; }
+  if (!v || typeof v !== "object" || Array.isArray(v)) return v;
+  const out = {};
+  for (const [k, x] of Object.entries(v)) out[k] = SECRET_KEY.test(k) ? "(hidden)" : x;
+  return out;
+}
+// A short human name for the thing that changed ("Shack 12", "Thandi", "Week 3").
+function auditThing(table, id, before, after) {
+  const row = after || before || {};
+  const one = (sql) => { try { return db.prepare(sql).get(id); } catch { return null; } };
+  if (!id) return "";
+  switch (table) {
+    case "shacks": { const r = one("select shack_no from shacks where id = ?") || row; return r.shack_no != null ? "Shack " + r.shack_no : ""; }
+    case "owners": case "owner_logins": case "lesson_completions": { const r = one("select full_name from owners where id = ?") || row; return r.full_name || ""; }
+    case "sponsors": case "partner_links": { const r = one("select name from sponsors where id = ?") || row; return r.name || ""; }
+    case "staff": { const r = one("select full_name, email from staff where id = ?"); return r ? r.full_name : ""; }
+    case "lessons": { const r = one("select week_no, title from lessons where id = ?") || row; return r.week_no ? "Week " + r.week_no + (r.title ? ": " + r.title : "") : (r.title || ""); }
+    case "payouts": { const r = one("select o.full_name, p.period from payouts p join owners o on o.id = p.owner_id where p.id = ?"); return r ? r.full_name + (r.period ? " (" + r.period + ")" : "") : ""; }
+    case "sponsor_payments": case "sponsor_contacts": case "partner_posts": {
+      const r = one(`select s.name from ${table} x join sponsors s on s.id = x.sponsor_id where x.id = ?`); if (r) return r.name;
+      const s = row.sponsor_id && db.prepare("select name from sponsors where id = ?").get(row.sponsor_id); return s ? s.name : "";
+    }
+    case "inspections": { const r = one("select s.shack_no from inspections i join shacks s on s.id = i.shack_id where i.id = ?"); if (r) return "Shack " + r.shack_no;
+      const s = row.shack_id && db.prepare("select shack_no from shacks where id = ?").get(row.shack_id); return s ? "Shack " + s.shack_no : ""; }
+    case "paydays": return id;
+    default: return row.name || row.title || row.what || "";
+  }
+}
+// ?show=changes (default: admins' changes, no sign-ins) | all | logins; ?who=<staff id>; ?before=<id> for the next page.
+function auditList(url) {
+  const show = url.searchParams.get("show") || "changes", who = url.searchParams.get("who") || "";
+  const before = Number(url.searchParams.get("before")) || 0, limit = 50;
+  const where = [], args = [];
+  if (show === "logins") where.push("a.action = 'LOGIN'");
+  else if (show !== "all") where.push("a.staff_id is not null and a.action <> 'LOGIN'");
+  if (who) { where.push("a.staff_id = ?"); args.push(who); }
+  if (before) { where.push("a.id < ?"); args.push(before); }
+  const rows = db.prepare(`select a.*, s.full_name as staff_name from audit_log a left join staff s on s.id = a.staff_id
+                           ${where.length ? "where " + where.join(" and ") : ""} order by a.id desc limit ${limit + 1}`).all(...args);
+  const more = rows.length > limit;
+  return {
+    more,
+    rows: rows.slice(0, limit).map(r => {
+      const b = auditValue(r.before), a = auditValue(r.after);
+      let thing = ""; try { thing = auditThing(r.table_name, r.row_id, b, a); } catch {}
+      return { id: r.id, at: r.at, staff_id: r.staff_id, who: r.staff_name || r.staff_email || "", table: r.table_name, row_id: r.row_id, action: r.action, thing, before: b, after: a };
+    }),
+    staff: db.prepare("select id, full_name, role from staff order by full_name").all(),
+  };
 }
 
 /* ------------------------------------------------------------------ staff accounts (admins manage inspectors from the app) */

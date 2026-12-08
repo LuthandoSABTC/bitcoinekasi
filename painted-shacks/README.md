@@ -37,6 +37,8 @@ nightly 01:30 -> database copy to /var/backups/painted-shacks (kept 30 days), ne
 | `server/payments.test.js` | Tests with a fake Blink and fake wallets: `node --test --disable-warning=ExperimentalWarning payments.test.js` |
 | `deploy/set-blink-key.sh` | Saves the Blink key on the server (root only) and tests it. |
 | `learn/` | The owner learning app: `index.html`, `lesson-render.js` (lesson text to phone pages, also used by the admin preview), `sw.js`. |
+| `admin/history.js` | Change record (Settings > Change record): who changed what, when, and what it was before. Read only; passwords, PINs and keys are never shown. |
+| `server/audit.test.js` | Tests for the change record: `node --test --disable-warning=ExperimentalWarning audit.test.js` |
 | `admin/learning.js` | Learning screens: owner progress, lesson editor and review, quiz settings, owner sign-in PINs. |
 | `server/learn.js` | Owner sign-in, lessons, quizzes (marked on the server), progress, finished weeks for payouts. |
 | `server/learn.test.js` | Tests: `node --test --disable-warning=ExperimentalWarning learn.test.js` |
