@@ -49,10 +49,11 @@
 
   // Send sats: every family with a Lightning address (paid partners only), with a Copy button.
   function drawSats() {
-    const L = data.families.filter(f => f.lightning_address);
+    const L = data.families.filter(f => f.your_wall);
     $("ln-rows").innerHTML = L.map(f => '<tr><td><b>' + String(f.shack_no).padStart(3, "0") + "</b></td><td>" + esc(f.logo || "–") + (f.your_wall ? ' <span class="pill p-good">Your logo</span>' : "") +
-      "</td><td><code>" + esc(f.lightning_address) + '</code></td><td class="r"><button type="button" class="copy" data-copy="' + esc(f.lightning_address) + '">Copy</button></td></tr>').join("") ||
-      '<tr><td colspan="4" class="muted">No Lightning addresses yet.</td></tr>';
+      "</td><td>" + (f.lightning_address ? "<code>" + esc(f.lightning_address) + "</code>" : '<span class="muted">Coming soon</span>') + '</td><td class="r">' +
+      (f.lightning_address ? '<button type="button" class="copy" data-copy="' + esc(f.lightning_address) + '">Copy</button>' : "") + "</td></tr>").join("") ||
+      '<tr><td colspan="4" class="muted">No family on your walls yet.</td></tr>';
   }
   document.addEventListener("click", e => {
     const b = e.target.closest("button[data-copy]"); if (!b) return;

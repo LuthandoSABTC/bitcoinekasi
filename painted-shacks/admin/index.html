@@ -591,7 +591,7 @@ pages.owner = (id, params) => {
         <label class="fld">Phone<input type="tel" name="phone" value="${esc(o.phone)}" placeholder="e.g. 072 123 4567"></label>
         <label class="fld wide">Lightning address<input type="text" name="lightning_address" value="${esc(o.lightning_address)}" placeholder="name@blink.sv" autocapitalize="off" spellcheck="false" pattern="[A-Za-z0-9._+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}">
           <span class="hint">Where their weekly sats are paid. Double check it: payments to a wrong address can't be taken back.</span></label>
-        <label class="check fld wide"><input type="checkbox" name="show_address_publicly" ${o.show_address_publicly ? "checked" : ""}> Show their Lightning address to paid partners (on their private, password-protected page), so partners can send them sats. Never shown publicly.</label>
+        <label class="check fld wide"><input type="checkbox" name="show_address_publicly" ${o.show_address_publicly ? "checked" : ""}> Show their Lightning address to the paid partner whose logo is on their wall (on its private, password-protected page), so the partner can send them sats. Never shown publicly.</label>
         <p class="hint fld wide" style="margin:0">Only the shack number and Lightning address show, never the name. Phone numbers stay in this admin app.</p>
         <label class="fld">Age<input type="number" name="age" min="10" max="110" value="${esc(o.age)}"></label>
         <label class="fld">What they do<input type="text" name="occupation" value="${esc(o.occupation)}" placeholder="e.g. Spaza shop owner"></label>

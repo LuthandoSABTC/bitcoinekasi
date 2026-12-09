@@ -5,8 +5,8 @@
 //    so a sponsor that lapses loses access straight away.
 //  * Families are shown by shack number, section and logo only. Never names, phone numbers, PINs,
 //    notes, inspection notes or photos.
-//  * Each family's Lightning address IS shown here, so paid partners can send them sats (Luthando, 9 Dec 2026: off the
-//    public report, onto partner pages only). An admin can hide one (owner page tick box).
+//  * A partner sees the Lightning address of the families on ITS OWN walls only (e.g. Aqua sees Avela's), so it can send
+//    them sats (Luthando, 9 Dec 2026). Never other families' addresses. An admin can hide one (owner page tick box).
 //  * Accounts are made by an admin (sponsor page in the admin app). The password is shown once.
 "use strict";
 const crypto = require("node:crypto");
@@ -67,7 +67,7 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
       const l = lessons.get(s.owner_id) || { weeks: new Set(), last: null, month: 0 };
       const i = insp.get(s.id) || { total: 0, passed: 0, latest: null, latest_on: null };
       const ln = typeof s.ln === "string" && /^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(s.ln.trim()) ? s.ln.trim().toLowerCase() : null;
-      rows.push({ shack_no: s.shack_no, section: (s.area || "").trim() || null, logo: s.logo || null, your_wall: s.sponsor_id === u.sponsor_id, lightning_address: ln,
+      rows.push({ shack_no: s.shack_no, section: (s.area || "").trim() || null, logo: s.logo || null, your_wall: s.sponsor_id === u.sponsor_id, lightning_address: s.sponsor_id === u.sponsor_id ? ln : null,
                   lessons_done: l.weeks.size, lessons_this_month: l.month, last_lesson_on: l.last,
                   inspections: i.total, inspections_passed: i.passed, latest_inspection: i.latest, latest_inspection_on: i.latest_on });
     }

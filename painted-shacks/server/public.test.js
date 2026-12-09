@@ -226,7 +226,8 @@ test("partner view: one private link and password per paid sponsor; families by 
   assert.equal(d.reach.impressions, 11820, "a paid partner sees their own reach"); assert.equal(d.reach.views, 2745);
   assert.deepEqual(Object.keys(d.families[0]).sort(), ["inspections", "inspections_passed", "last_lesson_on", "latest_inspection", "latest_inspection_on",
     "lessons_done", "lessons_this_month", "lightning_address", "logo", "section", "shack_no", "your_wall"]);
-  assert.ok(d.families.some(f => f.lightning_address === "thandi@blink.sv"), "paid partners see each family's Lightning address");
+  assert.ok(d.families.some(f => f.your_wall && f.lightning_address === "thandi@blink.sv"), "a paid partner sees the address of the family on its own wall");
+  assert.ok(d.families.every(f => f.your_wall || f.lightning_address === null), "never other families' addresses");
   assert.ok(d.families.every(f => f.lightning_address !== "sipho@private.example"), "unless an admin turned it off");
 
   q("update sponsors set payment_status = 'lapsed' where id = 'spn1'").run();
