@@ -341,7 +341,7 @@ pages.home = () => {
       <p style="margin:0"><b>${inspectedMonth}</b> shack${inspectedMonth === 1 ? "" : "s"} inspected this month. ${(cache.inspections || []).length} inspections in total.
       <a href="/inspect/">Open the inspector app</a> · <a href="#/settings">Add an admin or inspector</a></p></div>
     <div class="card"><h2>Public dashboard</h2>
-      <p style="margin:0">Live totals for everyone at <a href="/dashboard/" target="_blank" rel="noopener">${esc(location.host)}/dashboard</a>. It shows shack numbers, never owner names or phone numbers. An owner's Lightning address shows once they have finished a lesson, unless you untick it on the owner's page. <a href="#/sections">Sections</a> · <a href="#/report">Public report: costs, agreements and more</a></p></div>
+      <p style="margin:0">Live totals for everyone at <a href="/dashboard/" target="_blank" rel="noopener">${esc(location.host)}/dashboard</a>. It shows shack numbers, never owner names or phone numbers. Owners' Lightning addresses are never on it: only paid partners see them, on their private page. <a href="#/sections">Sections</a> · <a href="#/report">Public report: costs, agreements and more</a></p></div>
     ${upcoming ? `<div class="card"><h2>Next sponsor renewal</h2><p style="margin:0"><b>${esc(sponsorName(upcoming.sponsor_id))}</b> on ${fmtDate(upcoming.renews_on)} <span class="muted">(${fmtSats(upcoming.amount_sats)} sats last time)</span></p></div>` : ""}
   `);
 };
@@ -591,7 +591,7 @@ pages.owner = (id, params) => {
         <label class="fld">Phone<input type="tel" name="phone" value="${esc(o.phone)}" placeholder="e.g. 072 123 4567"></label>
         <label class="fld wide">Lightning address<input type="text" name="lightning_address" value="${esc(o.lightning_address)}" placeholder="name@blink.sv" autocapitalize="off" spellcheck="false" pattern="[A-Za-z0-9._+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}">
           <span class="hint">Where their weekly sats are paid. Double check it: payments to a wrong address can't be taken back.</span></label>
-        <label class="check fld wide"><input type="checkbox" name="show_address_publicly" ${o.show_address_publicly ? "checked" : ""}> Show their Lightning address on the public dashboard once they finish a lesson, so people can send them sats</label>
+        <label class="check fld wide"><input type="checkbox" name="show_address_publicly" ${o.show_address_publicly ? "checked" : ""}> Show their Lightning address to paid partners (on their private, password-protected page), so partners can send them sats. Never shown publicly.</label>
         <p class="hint fld wide" style="margin:0">Only the shack number and Lightning address show, never the name. Phone numbers stay in this admin app.</p>
         <label class="fld">Age<input type="number" name="age" min="10" max="110" value="${esc(o.age)}"></label>
         <label class="fld">What they do<input type="text" name="occupation" value="${esc(o.occupation)}" placeholder="e.g. Spaza shop owner"></label>

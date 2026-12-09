@@ -57,6 +57,8 @@ tr.mine td{background:var(--brand-soft)}
 .p-warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent)}
 .p-bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
 .muted{color:var(--ink2)}
+.copy{font:600 12px var(--sans);padding:5px 10px;border:1px solid var(--brand);color:var(--brand);background:var(--panel);border-radius:6px;cursor:pointer;min-height:30px}
+td code{font-size:13px;overflow-wrap:anywhere}
 .note{font-size:13px;color:var(--ink2);margin:12px 0 0}
 </style>
 </head>
@@ -112,7 +114,10 @@ tr.mine td{background:var(--brand-soft)}
     <div class="card"><div class="tablewrap"><table>
       <thead><tr><th>Shack</th><th>Section</th><th>Logo</th><th>Lessons finished</th><th class="r">This month</th><th>Last cleaning check</th><th class="r">Clean</th></tr></thead>
       <tbody id="rows"></tbody></table></div>
-      <p class="note">Families are shown by shack number only. Names, phone numbers and wallets stay private. "Clean" counts monthly checks where the inspector found the shack and yard clean.</p></div>
+      <p class="note">Families are shown by shack number only. Names and phone numbers stay private. "Clean" counts monthly checks where the inspector found the shack and yard clean.</p></div>
+    <div class="card" id="sats" style="margin-top:14px"><h2 style="margin:0 0 4px">Send sats to a family</h2>
+      <p class="muted" style="margin:0 0 10px">Each family's own Lightning address, by shack number and the logo on their wall. Sats you send go straight to their wallet, with nobody in between. Only paid partners see these addresses: please don't share them publicly.</p>
+      <div class="tablewrap"><table style="min-width:0"><thead><tr><th>Shack</th><th>Logo</th><th>Lightning address</th><th></th></tr></thead><tbody id="ln-rows"></tbody></table></div></div>
   </main>
 </div>
 <script src="/dashboard/partners/partners.js"></script>

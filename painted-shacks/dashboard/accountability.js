@@ -179,15 +179,6 @@
       '</td><td class="r in">' + (r.in ? n(r.in) : "") + '</td><td class="r">' + (r.out ? n(r.out) : "") + '</td><td class="proof">' + (r.proof ? '<a href="' + esc(r.proof) + '" target="_blank" rel="noopener">Check ↗</a>' : r.sample ? "Link when live" : "–") + "</td></tr>").join("") ||
       '<tr><td colspan="5" class="empty">No payments yet this year.</td></tr>';
 
-    // Send sats to a family: owners who started the app lessons (admin can turn one off).
-    const T = d.tips || [];
-    $("s-rows").innerHTML = T.length ? T.map(t => "<tr><td>" + esc(t.label || t.shack_name || "Bitcoin Ekasi family") + '</td><td style="overflow-wrap:anywhere"><code>' + esc(t.address) +
-      '</code></td><td class="r"><button type="button" style="font:600 12px var(--sans);padding:4px 10px;border:1px solid var(--brand);color:var(--brand);background:var(--panel);border-radius:6px;cursor:pointer" data-copy="' + esc(t.address) + '">Copy</button></td></tr>').join("")
-      : '<tr><td colspan="3" class="empty">Shows here once families start the lessons in the app.</td></tr>';
-    $("s-rows").querySelectorAll("button[data-copy]").forEach(b => b.onclick = () => {
-      try { navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1500); } catch (e) {}
-    });
-
     // Partners: real partners and walls; video posts from the draft. Reach numbers are for paid partners only (partners/).
     $("p-list").innerHTML = paidList.map(p => {
       const draft = D.posts.find(x => x.match.test(p.name)), site = safeUrl(p.website) || (draft && safeUrl(draft.site));

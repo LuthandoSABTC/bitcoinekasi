@@ -55,14 +55,14 @@ Real data (owner Lightning addresses, sponsor contacts) is **not** kept in this 
 
 ### Partner view (paid sponsors only)
 
-Private partner pages (`dashboard/partners/`, `server/partner.js`): each paid sponsor has its own link, `/painted-shacks-paid-partner-<name>` (for example `-aqua`, `-casa`, `-fedi`), and a password, both made by an admin on the sponsor's page (Private partner link). `/dashboard/partners/` only asks people to use their link. They see each family's lessons finished and cleaning inspections passed, by shack number, section and logo only; never names, phone numbers, PINs or Lightning addresses. Access works only while the sponsor's payment status is Paying, checked on every request. The public report shows only totals, plus "Send sats to a family": since 2 Dec 2026 (Luthando, Hermann's idea) an owner's Lightning address shows publicly by shack number once they have finished a lesson in the app, unless an admin unticks it on the owner's page. Phone numbers stay in the admin app.
+Private partner pages (`dashboard/partners/`, `server/partner.js`): each paid sponsor has its own link, `/painted-shacks-paid-partner-<name>` (for example `-aqua`, `-casa`, `-fedi`), and a password, both made by an admin on the sponsor's page (Private partner link). `/dashboard/partners/` only asks people to use their link. They see each family's lessons finished and cleaning inspections passed, by shack number, section and logo only; plus each family's Lightning address (with a Copy button) so partners can send them sats; never names, phone numbers or PINs. Access works only while the sponsor's payment status is Paying, checked on every request. The public report shows only totals. Since 9 Dec 2026 (Luthando) owners' Lightning addresses are never public: only paid partners see them, on their private page, unless an admin unticks the box on the owner's page. Phone numbers stay in the admin app.
 
 
 The live view (`dashboard/live.html`) was removed on 4 Dec 2026; that address now sends visitors to the report. The report calls `GET /api/public/dashboard` every minute. That endpoint (`server/public.js`):
 
 - needs no sign-in and is read-only; it is worked out at most once a minute and kept in memory, so many visitors cost the server almost nothing;
 - returns only totals, dates and shack numbers. Never owner names, phone numbers, PINs, notes, inspection photos or payment details;
-- shows an owner's Lightning address only once they have finished a lesson in the app and the box on the owner's page is ticked (on by default), by shack number only, and a sponsor payment only when "show publicly" is on;
+- never shows an owner's Lightning address (paid partner pages only), and shows a sponsor payment only when "show publicly" is on;
 - groups shacks into sections of JCC Camp (Zinyoka, Asazani) by each shack's "Section" field. Admins set them in Shacks > **Sections**, many at once ("1-29" → Zinyoka). There they also set the place name and where each section is (paste the numbers or a link from Google Maps). 
 
 Tests: `node --test --disable-warning=ExperimentalWarning public.test.js`

@@ -68,8 +68,8 @@ test("no names, phones, notes, private addresses or hidden payments; public numb
   for (const secret of ["Thandi", "Sipho", "Gone Owner", "0721112222", "0823334444", "sipho@private.example", "gone@blink.sv", "owner note", "shack note",
                         "inspection note", "999999", "hash-secret", "javascript:", "pin", "o1", "o2", "s1\""])
     assert.ok(!text.includes(secret), `public data must not contain ${secret}`);
-  assert.deepEqual(d.tips, [{ shack_no: 7, shack_name: null, address: "thandi@blink.sv", label: "Fedi" }],
-    "only active owners who started lessons and weren't turned off show a Lightning address, by shack number only");
+  assert.equal(d.tips, undefined, "no Lightning addresses on the public report (9 Dec 2026)");
+  assert.ok(!text.includes("thandi@blink.sv") && !/@blink\.sv/.test(text), "no owner's Lightning address in public data");
   assert.equal(d.tiles.shacks_painted.of, 4, "removed shacks are left out");
   assert.deepEqual(d.tiles.good_condition, { value: 1, of: 2 });
   assert.deepEqual(d.tiles.paid_on_time, { value: 1, of: 2, pct: 50 });
@@ -194,7 +194,7 @@ test("public report: admins type costs, agreements, wall statuses and video post
   assert.ok(!JSON.stringify(d).includes("Luthando"), "who changed the settings stays private");
 });
 
-test("partner view: one private link and password per paid sponsor; families by shack number only, never names, phones or addresses", async () => {
+test("partner view: one private link and password per paid sponsor; families by shack number with Lightning address, never names or phones", async () => {
   const login = await fetch(appUrl + "/api/login", { method: "POST", headers: { "Content-Type": "application/json", "X-PS-Admin": "1" }, body: JSON.stringify({ email: "a@x.co", password: "admin-password-1" }) });
   const admin = login.headers.get("set-cookie").split(";")[0];
   const call = (method, p, body, cookie = admin) => fetch(appUrl + p, { method, headers: { "Content-Type": "application/json", "X-PS-Admin": "1", Cookie: cookie }, body: body && JSON.stringify(body) });
@@ -218,14 +218,16 @@ test("partner view: one private link and password per paid sponsor; families by 
   const r = await call("GET", "/api/partner/progress", undefined, pc);
   assert.equal(r.status, 200);
   const text = await r.text(), d = JSON.parse(text);
-  for (const secret of ["Thandi", "Sipho", "0721112222", "0823334444", "@blink.sv", "sipho@private", "owner note", "inspection note", "pin_hash"])
+  for (const secret of ["Thandi", "Sipho", "0721112222", "0823334444", "sipho@private", "gone@blink.sv", "owner note", "inspection note", "pin_hash"])
     assert.ok(!text.includes(secret), `partner data must not contain ${secret}`);
   assert.ok(d.families.length > 0);
   assert.ok(d.families.some(f => f.your_wall), "their own walls are marked");
   assert.equal(d.link, "fedi");
   assert.equal(d.reach.impressions, 11820, "a paid partner sees their own reach"); assert.equal(d.reach.views, 2745);
   assert.deepEqual(Object.keys(d.families[0]).sort(), ["inspections", "inspections_passed", "last_lesson_on", "latest_inspection", "latest_inspection_on",
-    "lessons_done", "lessons_this_month", "logo", "section", "shack_no", "your_wall"]);
+    "lessons_done", "lessons_this_month", "lightning_address", "logo", "section", "shack_no", "your_wall"]);
+  assert.ok(d.families.some(f => f.lightning_address === "thandi@blink.sv"), "paid partners see each family's Lightning address");
+  assert.ok(d.families.every(f => f.lightning_address !== "sipho@private.example"), "unless an admin turned it off");
 
   q("update sponsors set payment_status = 'lapsed' where id = 'spn1'").run();
   assert.equal((await call("GET", "/api/partner/progress", undefined, pc)).status, 403, "a lapsed sponsor loses access at once");

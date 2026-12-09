@@ -3,8 +3,10 @@
 // Rules this file keeps:
 //  * Only sponsors whose payment status is "Paying" can sign in or see anything. This is checked on every request,
 //    so a sponsor that lapses loses access straight away.
-//  * Families are shown by shack number, section and logo only. Never names, phone numbers, PINs, Lightning addresses,
+//  * Families are shown by shack number, section and logo only. Never names, phone numbers, PINs,
 //    notes, inspection notes or photos.
+//  * Each family's Lightning address IS shown here, so paid partners can send them sats (Luthando, 9 Dec 2026: off the
+//    public report, onto partner pages only). An admin can hide one (owner page tick box).
 //  * Accounts are made by an admin (sponsor page in the admin app). The password is shown once.
 "use strict";
 const crypto = require("node:crypto");
@@ -34,7 +36,8 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
   /* -------------------------------------------------------------- what a paid partner sees */
   function progress(u) {
     const ls = db.prepare("select total_weeks, start_date from learn_settings where id = 1").get() || {};
-    const shacks = db.prepare(`select s.id, s.shack_no, s.area, s.owner_id, s.sponsor_id, sp.name as logo from shacks s
+    const shacks = db.prepare(`select s.id, s.shack_no, s.area, s.owner_id, s.sponsor_id, sp.name as logo,
+        case when o.show_address_publicly = 1 then o.lightning_address end as ln from shacks s
         left join sponsors sp on sp.id = s.sponsor_id left join owners o on o.id = s.owner_id
         where s.status <> 'removed' and s.owner_id is not null and o.active = 1 order by s.shack_no`).all();
     const today = new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10), month = today.slice(0, 7);
@@ -63,7 +66,8 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
       seen.add(s.owner_id);
       const l = lessons.get(s.owner_id) || { weeks: new Set(), last: null, month: 0 };
       const i = insp.get(s.id) || { total: 0, passed: 0, latest: null, latest_on: null };
-      rows.push({ shack_no: s.shack_no, section: (s.area || "").trim() || null, logo: s.logo || null, your_wall: s.sponsor_id === u.sponsor_id,
+      const ln = typeof s.ln === "string" && /^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(s.ln.trim()) ? s.ln.trim().toLowerCase() : null;
+      rows.push({ shack_no: s.shack_no, section: (s.area || "").trim() || null, logo: s.logo || null, your_wall: s.sponsor_id === u.sponsor_id, lightning_address: ln,
                   lessons_done: l.weeks.size, lessons_this_month: l.month, last_lesson_on: l.last,
                   inspections: i.total, inspections_passed: i.passed, latest_inspection: i.latest, latest_inspection_on: i.latest_on });
     }

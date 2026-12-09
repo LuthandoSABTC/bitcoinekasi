@@ -3,7 +3,8 @@
 // Rules this file keeps:
 //  * Only counts, dates and shack numbers. Never owner names, phone numbers, PINs, notes, sponsor contacts,
 //    inspection notes or photos, payment hashes or errors.
-//  * Lightning addresses and phone numbers are never shown here (admin app only; Luthando, 27 Nov 2026).
+//  * Lightning addresses and phone numbers are never shown here. Lightning addresses are for paid partners only (partner.js),
+//    phones for admins only (Luthando, 9 Dec 2026).
 //  * Sponsor payments are only shown when an admin left "show publicly" on (sponsor_payments.show_publicly).
 //  * The numbers are worked out at most once a minute and kept in memory, so many visitors cost the small
 //    server almost nothing.
@@ -287,26 +288,11 @@ function init({ db, pay, learn, send, Bad }) {
       },
     };
 
-    // Send sats to a family (Luthando, 2 Dec 2026): the Lightning address of each active owner who has finished at least one lesson
-    // in the app, unless an admin turned it off. Shown by the logo on their wall: never names or phones.
-    const startedOwners = new Set(comps.map(c => c.owner_id));
-    // The shack's name (the one owners pick in the learning app), shown instead of its number (Luthando, 2 Dec 2026).
-    const shackName = new Map(db.prepare("select id, trim(name) as name from shacks where name is not null and trim(name) <> ''").all().map(r => [r.id, r.name]));
-    const tipRows = db.prepare("select id, lightning_address from owners where active = 1 and show_address_publicly = 1 and lightning_address is not null").all();
-    const tips = tipRows.filter(o => startedOwners.has(o.id) && ownerShack.has(o.id) && /^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(o.lightning_address))
-      .map(o => { const s = ownerShack.get(o.id), nm = shackName.get(s.id) ?? null;
-        return { shack_no: s.shack_no, shack_name: nm, address: o.lightning_address.toLowerCase() }; })
-      .sort((a, b) => a.shack_no - b.shack_no);
-    // Shown by the logo on their wall, not a number (Luthando, 2 Dec 2026). The shack's own name if it has no logo.
-    // Two walls with the same logo are numbered, e.g. "Bitcoin Ekasi (1)". No section names (Luthando, 2 Dec 2026).
-    for (const t of tips) { const s = shacks.find(x => x.shack_no === t.shack_no); t.label = (s && s.sponsor) || t.shack_name || "Bitcoin Ekasi family"; }
-    const seenLabel = new Map();
-    for (const t of tips) { const k = seenLabel.get(t.label) || 0; seenLabel.set(t.label, k + 1); }
-    const nth = new Map();
-    for (const t of tips) if (seenLabel.get(t.label) > 1) { const k = (nth.get(t.label) || 0) + 1; nth.set(t.label, k); t.label += " (" + k + ")"; }
+    // Owners' Lightning addresses are NOT public (Luthando, 9 Dec 2026, reversing 2 Dec): only paid partners see them,
+    // signed in on their private page (partner.js).
 
     return {
-      generated_at: nowIso, tips, today, refresh_seconds: Math.round(CACHE_MS / 1000), place: map.place_name,
+      generated_at: nowIso, today, refresh_seconds: Math.round(CACHE_MS / 1000), place: map.place_name,
       month: { period: month, title: monthName(month) },
       round: { period, title: monthName(period), pay_date: payDate, lessons: round.length, owners: perOwner.size, sats: roundSats },
       programme: { start_date: ls.start_date || null, started, total_weeks: ls.total_weeks, published_lessons: published,

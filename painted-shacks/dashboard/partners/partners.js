@@ -47,6 +47,19 @@
     }).join("") || '<tr><td colspan="7" class="muted">No families match.</td></tr>';
   }
 
+  // Send sats: every family with a Lightning address (paid partners only), with a Copy button.
+  function drawSats() {
+    const L = data.families.filter(f => f.lightning_address);
+    $("ln-rows").innerHTML = L.map(f => '<tr><td><b>' + String(f.shack_no).padStart(3, "0") + "</b></td><td>" + esc(f.logo || "–") + (f.your_wall ? ' <span class="pill p-good">Your logo</span>' : "") +
+      "</td><td><code>" + esc(f.lightning_address) + '</code></td><td class="r"><button type="button" class="copy" data-copy="' + esc(f.lightning_address) + '">Copy</button></td></tr>').join("") ||
+      '<tr><td colspan="4" class="muted">No Lightning addresses yet.</td></tr>';
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest("button[data-copy]"); if (!b) return;
+    const done = () => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1500); };
+    try { navigator.clipboard.writeText(b.dataset.copy).then(done, () => {}); } catch (err) {}
+  });
+
   async function load() {
     const r = await api("GET", "/api/partner/progress");
     if (r.status === 401) return showLogin();
@@ -87,7 +100,7 @@
       $("r-story-list").innerHTML = S.map((x, i) => "<li style=\"margin:4px 0\"><b>Post " + (i + 1) + ": " + esc(x.title) + "</b> · " +
         (x.done ? "posted " + esc(day(x.date)) : esc(x.when)) + (x.url ? ' · <a href="' + esc(x.url) + '" target="_blank" rel="noopener">View ↗</a>' : "") + "</li>").join("");
     }
-    draw();
+    draw(); drawSats();
     $("view").setAttribute("aria-busy", "false");
   }
 
