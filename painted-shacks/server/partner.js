@@ -39,7 +39,9 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
     const shacks = db.prepare(`select s.id, s.shack_no, s.area, s.owner_id, s.sponsor_id, sp.name as logo,
         case when o.show_address_publicly = 1 then o.lightning_address end as ln from shacks s
         left join sponsors sp on sp.id = s.sponsor_id left join owners o on o.id = s.owner_id
-        where s.status <> 'removed' and s.owner_id is not null and o.active = 1 order by s.shack_no`).all();
+        where s.status <> 'removed' and s.owner_id is not null and o.active = 1 order by s.shack_no`).all()
+      // Only the families on this partner's own walls (Luthando, 9 Dec 2026: no "All families" or "Needs attention").
+      .filter(s => s.sponsor_id === u.sponsor_id);
     const today = new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10), month = today.slice(0, 7);
     const lessons = new Map();
     for (const c of db.prepare("select owner_id, week_no, completed_on from lesson_completions where passed = 1").all()) {

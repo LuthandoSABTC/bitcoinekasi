@@ -18,7 +18,7 @@
     try { localStorage.setItem("ps-acc-theme", root.dataset.theme); } catch (e) { /* ignore */ }
   });
 
-  let data = null, filter = "all";
+  let data = null;
   // Each paid sponsor has a private link, e.g. /painted-shacks-paid-partner-aqua. The old /dashboard/partners/ page asks for that link.
   const m = location.pathname.match(/\/painted-shacks-paid-partner-([a-z0-9-]{2,40})\/?$/i), link = m ? m[1].toLowerCase() : null;
   async function showLogin(msg) {
@@ -34,7 +34,7 @@
   }
 
   function draw() {
-    const rows = data.families.filter(f => filter === "all" || (filter === "mine" ? f.your_wall : f.latest_inspection === "partly" || f.latest_inspection === "no"));
+    const rows = data.families.filter(f => f.your_wall);
     const total = data.total_weeks || 20;
     $("rows").innerHTML = rows.map(f => {
       const r = RESULT[f.latest_inspection];
@@ -44,7 +44,7 @@
         (f.last_lesson_on ? "Last " + day(f.last_lesson_on) : "Not started") + '</div></td><td class="r">' + f.lessons_this_month + "</td><td>" +
         (r ? '<span class="pill ' + r[1] + '">' + r[0] + '</span> <span class="muted" style="font-size:12px">' + day(f.latest_inspection_on) + "</span>" : '<span class="muted">Not inspected yet</span>') +
         '</td><td class="r">' + f.inspections_passed + " of " + f.inspections + "</td></tr>";
-    }).join("") || '<tr><td colspan="7" class="muted">No families match.</td></tr>';
+    }).join("") || '<tr><td colspan="7" class="muted">No family on your walls yet.</td></tr>';
   }
 
   // Send sats: every family with a Lightning address (paid partners only), with a Copy button.
@@ -105,11 +105,6 @@
     $("view").setAttribute("aria-busy", "false");
   }
 
-  document.querySelectorAll("[data-f]").forEach(b => b.addEventListener("click", () => {
-    filter = b.dataset.f;
-    document.querySelectorAll("[data-f]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
-    draw();
-  }));
   $("login").addEventListener("submit", async e => {
     e.preventDefault();
     const f = new FormData(e.target), btn = e.target.querySelector("button");
