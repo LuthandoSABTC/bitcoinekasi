@@ -33,6 +33,17 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
   }
   const isPaid = u => u && u.payment_status === "paying";
 
+  // Extra parts of a partner report (partner_posts.details, JSON): only known keys, text and numbers only.
+  function detailsOf(raw) {
+    let d; try { d = JSON.parse(raw || "null"); } catch { return null; }
+    if (!d || typeof d !== "object") return null;
+    const str = x => (typeof x === "string" ? x.slice(0, 600) : typeof x === "number" && isFinite(x) ? String(x) : null);
+    const rows = (a, k) => (Array.isArray(a) ? a.slice(0, 20).filter(Array.isArray).map(r => r.slice(0, k).map(str)) : []);
+    return { quote: str(d.quote), extra: rows(d.extra, 3), compare: rows(d.compare, 4), compare_note: str(d.compare_note),
+             countries: (Array.isArray(d.countries) ? d.countries.slice(0, 12) : []).filter(r => Array.isArray(r) && typeof r[1] === "number").map(r => [str(r[0]), r[1]]),
+             countries_note: str(d.countries_note), snapshot: str(d.snapshot), source: str(d.source) };
+  }
+
   /* -------------------------------------------------------------- what a paid partner sees */
   function progress(u) {
     const ls = db.prepare("select total_weeks, start_date from learn_settings where id = 1").get() || {};
@@ -81,7 +92,7 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
                         views: v.views ?? null, coming_soon: !!v.coming_soon, note: v.note || null,
                         more: Object.fromEntries(["engagements", "likes", "reposts", "replies", "bookmarks", "profile_visits", "new_followers", "engagement_rate", "view_rate"]
                           .map(k => [k, v[k] ?? null])),
-                        context: v.reach_context || null, story: storyOf(v.story, link) } : null;
+                        context: v.reach_context || null, story: storyOf(v.story, link), details: detailsOf(v.details) } : null;
     // This sponsor's own payments: sats first; the dollar value when received only as a note (Luthando, 2 Dec 2026).
     const payments = db.prepare("select received_on, purpose, amount_sats, usd_when_received, renews_on from sponsor_payments where sponsor_id = ? order by received_on desc")
       .all(u.sponsor_id).map(p => ({ received_on: p.received_on, purpose: p.purpose === "Painted Shacks" ? "Logo on a shack" : p.purpose, sats: p.amount_sats,

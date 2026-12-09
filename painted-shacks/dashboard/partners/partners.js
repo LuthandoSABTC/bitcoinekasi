@@ -96,6 +96,22 @@
       $("r-more").hidden = !more.length;
       $("r-more").innerHTML = more.map(([k, x, f]) => '<div class="stat"><div class="k">' + k + '</div><div class="v">' + esc(f(x)) + "</div></div>").join("");
       $("r-context").hidden = !v.context; $("r-context").textContent = v.context || "";
+      // Extra parts of this partner's report (e.g. Casa, 9 Dec 2026): quote, extra figures, comparison, viewers by country.
+      const D = v.details;
+      $("r-details").hidden = !D;
+      if (D) {
+        let h = D.quote ? '<p class="rq">“' + esc(D.quote) + "”</p>" : "";
+        if (D.extra.length) h += '<div class="stats more" style="margin-top:8px">' + D.extra.map(r => '<div class="stat"><div class="k">' + esc(r[0]) + '</div><div class="v">' + esc(r[1]) +
+          "</div>" + (r[2] ? '<div class="rsub">' + esc(r[2]) + "</div>" : "") + "</div>").join("") + "</div>";
+        if (D.compare.length) h += '<h3 class="rh">How this post compares</h3><div class="tablewrap"><table class="cmp"><thead><tr><th>Metric</th><th>This post</th><th>Account benchmark</th><th class="r">Difference</th></tr></thead><tbody>' +
+          D.compare.map(r => "<tr><td>" + esc(r[0]) + "</td><td><b>" + esc(r[1]) + "</b></td><td>" + esc(r[2]) + '</td><td class="r">' + esc(r[3]) + "</td></tr>").join("") + "</tbody></table></div>" +
+          (D.compare_note ? '<p class="rsub" style="margin:6px 0 0">' + esc(D.compare_note) + "</p>" : "");
+        if (D.countries.length) h += '<h3 class="rh">Where the viewers were</h3>' + D.countries.map(r => '<div class="ctry"><span>' + esc(r[0]) + '</span><span class="bar"><i style="width:' +
+          Math.max(0, Math.min(100, r[1])) + '%"></i></span><span class="p">' + esc(r[1].toFixed(1)) + "%</span></div>").join("") +
+          (D.countries_note ? '<p class="rsub" style="margin:8px 0 0">' + esc(D.countries_note) + "</p>" : "");
+        if (D.snapshot || D.source) h += '<p class="rsub" style="margin:12px 0 0">' + esc([D.snapshot, D.source].filter(Boolean).join(" ")) + "</p>";
+        $("r-details").innerHTML = h;
+      }
       const S = v.story || [];
       $("r-story").hidden = !S.length;
       $("r-story-list").innerHTML = S.map((x, i) => "<li style=\"margin:4px 0\"><b>Post " + (i + 1) + ": " + esc(x.title) + "</b> · " +

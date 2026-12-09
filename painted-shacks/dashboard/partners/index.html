@@ -33,6 +33,13 @@ a{color:inherit;text-underline-offset:3px}
 h1{font:400 clamp(30px,6vw,42px)/1.15 var(--serif);margin:14px 0 10px}
 .desc{color:var(--ink2);margin:0 0 18px;max-width:62ch}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.rq{margin:12px 0 0;padding:10px 14px;border-left:3px solid var(--brand);background:var(--brand-soft);border-radius:0 8px 8px 0;font-style:italic}
+.rsub{font-size:12px;color:var(--ink2);line-height:1.35}
+.rh{margin:18px 0 6px;font-size:16px}
+.cmp{min-width:0;font-size:13.5px}.cmp td,.cmp th{padding:7px 8px}
+.ctry{display:grid;grid-template-columns:minmax(110px,auto) 1fr 52px;gap:6px 10px;align-items:center;font-size:13.5px;margin:4px 0 0}
+.ctry .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.ctry .bar i{display:block;height:100%;background:var(--brand)}
+.ctry .p{text-align:right;font-variant-numeric:tabular-nums}
 .stats.more{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stats.more .v{font-size:20px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:0 0 20px}
 .stat .k{font-size:12px;color:var(--ink2)}.stat .v{font:400 34px/1.1 var(--serif);margin:6px 0 2px;font-variant-numeric:tabular-nums}
@@ -103,10 +110,11 @@ td code{font-size:13px;overflow-wrap:anywhere}
       </div>
       <div class="stats more" id="r-more" style="margin-top:8px" hidden></div>
       <p id="r-context" style="margin:10px 0 0" hidden></p>
+      <div id="r-details" hidden></div>
       <div id="r-story" hidden><h3 style="margin:16px 0 6px;font-size:16px">Your storytelling series</h3><ul id="r-story-list" style="margin:0;padding-left:0;list-style:none"></ul></div>
       <p class="note" id="r-note"></p>
     </div>
-    <div class="card"><div class="tablewrap"><table>
+    <div class="card" style="margin-top:14px"><div class="tablewrap"><table>
       <thead><tr><th>Shack</th><th>Section</th><th>Logo</th><th>Lessons finished</th><th class="r">This month</th><th>Last cleaning check</th><th class="r">Clean</th></tr></thead>
       <tbody id="rows"></tbody></table></div>
       <p class="note">Families are shown by shack number only. Names and phone numbers stay private. "Clean" counts monthly checks where the inspector found the shack and yard clean.</p></div>

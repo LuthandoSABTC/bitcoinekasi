@@ -568,6 +568,22 @@ function open(file) {
   // 2026-12-02 (Luthando): partners are promised a photo post as well as a video post. Links shown on the report.
   if (!db.prepare("select 1 from pragma_table_info('partner_posts') where name = 'photo_x_url'").get())
     db.exec("alter table partner_posts add column photo_on text; alter table partner_posts add column photo_x_url text; alter table partner_posts add column photo_nostr_url text;");
+  // 2026-12-09 (Luthando): Casa's partner report (X analytics, 11 Nov - 8 Dec 2026) for "Meet Mpho", 18 Nov 2026. Private to Casa.
+  // Extra parts of a report (comparison table, viewers by country, ...) go in partner_posts.details as JSON.
+  if (!db.prepare("select 1 from pragma_table_info('partner_posts') where name = 'details'").get())
+    db.exec("alter table partner_posts add column details text");
+  fixOnce("2026-12-09-casa-report", () => {
+    const sp = db.prepare("select id from sponsors where lower(trim(name)) = 'casa'").get();
+    if (!sp) return;
+    const url = "https://x.com/BitcoinEkasi/status/2123060784230002917";
+    if (!db.prepare("select 1 from partner_posts where sponsor_id = ?").get(sp.id))
+      db.prepare("insert into partner_posts(id, sponsor_id) values (?, ?)").run(require("node:crypto").randomUUID(), sp.id);
+    db.prepare(`update partner_posts set video_on = '2026-11-18', video_x_url = ?, impressions = 1139, views = 410, engagements = 73, likes = 37, reposts = 10,
+                replies = 4, bookmarks = 1, profile_visits = 8, new_followers = null, engagement_rate = 6.4, view_rate = 36, coming_soon = 0,
+                reach_context = 'Seen 1.7 times as often as the typical post on Bitcoin Ekasi''s X account in the same four weeks: 7th of 67 posts by impressions, 9th by engagements and by likes (X analytics, 11 Nov to 8 Dec 2026).',
+                story = ?, details = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') where sponsor_id = ?`)
+      .run(url, "Meet Mpho | 2026-11-18 | " + url, "{\"quote\": \"Meet Mpho, whose home in JCC Township carries the @CasaHODL logo as one of our Painted Shacks.\", \"extra\": [[\"Post expands\", 13, \"opened the post to read it in full\"], [\"Average watch time\", \"0:27\", \"half the video's length (54-second video)\"], [\"Total watch time\", \"5.5 hrs\", \"time spent watching Mpho's story\"], [\"Viewers outside South Africa\", \"83%\", \"of video viewers\"]], \"compare\": [[\"Engagement rate\", \"6.4%\", \"3.0% account average\", \"2.1x\"], [\"View rate\", \"36%\", \"27% across 24 video posts\", \"3rd of 24\"], [\"Engagements\", \"73\", \"29 on the typical post\", \"2.5x\"], [\"Likes\", \"37\", \"17 on the typical post\", \"2.2x\"], [\"Reposts\", \"10\", \"6 on the typical post\", \"1.7x\"], [\"Impressions\", \"1,139\", \"662 on the typical post\", \"1.7x\"]], \"compare_note\": \"Typical post: the middle value of all 67 posts published between 11 Nov and 8 Dec 2026. Account average engagement rate: all account engagements divided by all account impressions.\", \"countries\": [[\"United States\", 31.3], [\"South Africa\", 17.0], [\"United Kingdom\", 4.1], [\"Spain\", 3.6], [\"Other countries\", 44.0]], \"countries_note\": \"Compared with the account's usual audience over the same 28 days, the United States share of viewers rose from 12% to 31%. South Africa, normally our biggest audience, made up 17% of this video's viewers.\", \"snapshot\": \"Account snapshot (11 Nov to 8 Dec 2026): 67 posts, 77.6K impressions, 291 new followers, 3.0% average engagement rate.\", \"source\": \"Every figure comes from Bitcoin Ekasi's X analytics (11 Nov to 8 Dec 2026). We're happy to share the raw exports or go through the numbers with you on a screen-share.\"}", sp.id);
+  });
   // 2026-12-02 (Luthando, reviewer's points): draft questions and draft note off; spellings; commission line without a name; Sparrow paid.
   fixOnce("2026-12-02-review-5-points", () => {
     db.prepare("update report_settings set questions = null, show_draft_note = 0 where id = 1").run();
