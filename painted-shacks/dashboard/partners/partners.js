@@ -109,13 +109,24 @@
         if (D.countries.length) h += '<h3 class="rh">Where the viewers were</h3>' + D.countries.map(r => '<div class="ctry"><span>' + esc(r[0]) + '</span><span class="bar"><i style="width:' +
           Math.max(0, Math.min(100, r[1])) + '%"></i></span><span class="p">' + esc(r[1].toFixed(1)) + "%</span></div>").join("") +
           (D.countries_note ? '<p class="rsub" style="margin:8px 0 0">' + esc(D.countries_note) + "</p>" : "");
+        if (D.top_posts.length) h += '<h3 class="rh">Top 5 posts in those four weeks</h3><div class="tablewrap"><table class="cmp"><thead><tr><th>Date</th><th>Post</th><th class="r">Impressions</th><th class="r">Engagements</th></tr></thead><tbody>' +
+          D.top_posts.map(r => "<tr" + (r[4] ? ' class="mine"' : "") + "><td>" + esc(r[0]) + "</td><td>" + (r[4] ? "<b>" + esc(r[1]) + '</b> <span class="pill p-good">Your post</span>' : esc(r[1])) +
+            '</td><td class="r">' + esc(r[2]) + '</td><td class="r">' + esc(r[3]) + "</td></tr>").join("") + "</tbody></table></div>" +
+          (D.top_note ? '<p class="rsub" style="margin:6px 0 0">' + esc(D.top_note) + "</p>" : "");
+        if (D.curve.length) { const mx = Math.max(...D.curve.map(r => r[1]), 1);
+          h += '<h3 class="rh">The first 48 hours</h3>' + D.curve.map(r => '<div class="ctry"><span>' + esc(r[0]) + '</span><span class="bar"><i style="width:' +
+            Math.round(r[1] / mx * 100) + '%"></i></span><span class="p">' + esc(n(r[1])) + "</span></div>").join("") +
+            (D.curve_note ? '<p class="rsub" style="margin:8px 0 0">' + esc(D.curve_note) + "</p>" : ""); }
+        if (D.about) h += '<h3 class="rh">About your sponsorship</h3><p style="margin:0">' + esc(D.about) + "</p>";
         if (D.snapshot || D.source) h += '<p class="rsub" style="margin:12px 0 0">' + esc([D.snapshot, D.source].filter(Boolean).join(" ")) + "</p>";
         $("r-details").innerHTML = h;
       }
       const S = v.story || [];
       $("r-story").hidden = !S.length;
+      const SD = (v.details && v.details.story_desc) || [];
       $("r-story-list").innerHTML = S.map((x, i) => "<li style=\"margin:4px 0\"><b>Post " + (i + 1) + ": " + esc(x.title) + "</b> · " +
-        (x.done ? "posted " + esc(day(x.date)) : esc(x.when)) + (x.url ? ' · <a href="' + esc(x.url) + '" target="_blank" rel="noopener">View ↗</a>' : "") + "</li>").join("");
+        (x.done ? "posted " + esc(day(x.date)) : esc(x.when)) + (x.url ? ' · <a href="' + esc(x.url) + '" target="_blank" rel="noopener">View ↗</a>' : "") +
+        (SD[i] ? '<div class="rsub">' + esc(SD[i]) + "</div>" : "") + "</li>").join("");
     }
     draw(); drawSats();
     $("view").setAttribute("aria-busy", "false");

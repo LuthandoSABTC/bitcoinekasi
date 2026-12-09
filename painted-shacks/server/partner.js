@@ -41,7 +41,12 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
     const rows = (a, k) => (Array.isArray(a) ? a.slice(0, 20).filter(Array.isArray).map(r => r.slice(0, k).map(str)) : []);
     return { quote: str(d.quote), extra: rows(d.extra, 3), compare: rows(d.compare, 4), compare_note: str(d.compare_note),
              countries: (Array.isArray(d.countries) ? d.countries.slice(0, 12) : []).filter(r => Array.isArray(r) && typeof r[1] === "number").map(r => [str(r[0]), r[1]]),
-             countries_note: str(d.countries_note), snapshot: str(d.snapshot), source: str(d.source) };
+             countries_note: str(d.countries_note), snapshot: str(d.snapshot), source: str(d.source),
+             story_desc: (Array.isArray(d.story_desc) ? d.story_desc.slice(0, 12) : []).map(str), about: str(d.about),
+             top_posts: (Array.isArray(d.top_posts) ? d.top_posts.slice(0, 10) : []).filter(Array.isArray).map(r => [str(r[0]), str(r[1]), str(r[2]), str(r[3]), !!r[4]]),
+             top_note: str(d.top_note),
+             curve: (Array.isArray(d.curve) ? d.curve.slice(0, 10) : []).filter(r => Array.isArray(r) && typeof r[1] === "number").map(r => [str(r[0]), r[1]]),
+             curve_note: str(d.curve_note) };
   }
 
   /* -------------------------------------------------------------- what a paid partner sees */
