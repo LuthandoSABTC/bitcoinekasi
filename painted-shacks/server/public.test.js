@@ -180,6 +180,9 @@ test("public report: admins type costs, agreements, wall statuses and video post
   assert.equal(R.pending_walls, 0); assert.equal(R.review_walls, 1); assert.equal(R.review_note, "Talking to the owner");
   assert.deepEqual(R.questions, ["One", "Two"]);
   assert.equal(R.show_draft_note, false);
+  // The agreement's Google Doc is editable by anyone with the link: never shown; the report uses its own page + PDF.
+  assert.equal((await call("PUT", "/api/report-settings", { agreement_url: "https://docs.google.com/document/d/abc_D-1/edit" })).status, 200);
+  assert.equal((await pub()).agreement_url, null);
   assert.equal(R.entries.length, 2);
   assert.deepEqual(R.entries[0], { date: year + "-11-14", direction: "out", category: "running", what: "Class venue", sats: 30000, proof: "https://x.example/tx" });
   const d = await (await fetch(appUrl + "/api/public/dashboard")).json();

@@ -17,7 +17,9 @@ const saHour = iso => new Date(Date.parse(iso) + SA).getUTCHours();
 const weekStart = d => addDays(d, -((new Date(d + "T00:00:00Z").getUTCDay() + 6) % 7));
 const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : null);
 // A Google Doc link typed as an edit link is shown as a view link, so readers never land in the editor.
-const viewOnly = u => (u && /^https:\/\/docs\.google\.com\/document\/d\/[\w-]+\/edit/i.test(u) ? u.replace(/\/edit.*$/i, "/view") : u);
+// The agreement's Google Doc can be edited by anyone with its link, so the report never links to it: it links to its own
+// copy (agreement/ and the PDF next to it) instead. Any other public link an admin types is kept. (Luthando, 9 Dec 2026)
+const viewOnly = u => (u && /^https:\/\/(docs|drive)\.google\.com\//i.test(u) ? null : u);
 // A website typed without https:// (e.g. "casa.io") still becomes a link.
 const webLink = u => {
   if (typeof u !== "string") return null;

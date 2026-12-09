@@ -1040,7 +1040,7 @@ pages.report = async () => {
       <p class="muted" style="margin:0">Leave a box empty to keep the draft's sample text on the page. Type 0 to show nothing.</p>
       <div class="fields">
         ${num("agreements_signed", "Signed agreements this year")}
-        <label class="fld">Blank agreement link<input type="url" name="agreement_url" value="${esc(R.agreement_url)}" placeholder="https://"><span class="hint">Leave empty: the report links to its own copy of the agreement (/dashboard/agreement). Only fill this in to point somewhere else, and never to a signed copy or a document anyone can edit.</span></label>
+        <label class="fld">Blank agreement link<input type="url" name="agreement_url" value="${esc(R.agreement_url)}" placeholder="https://"><span class="hint">Leave empty: the report links to its own copy of the agreement (/dashboard/agreement). There is a PDF of it there too. Only fill this in to point somewhere else, and never to a signed copy. Google Docs and Drive links are not shown, because anyone with the link may be able to edit them.</span></label>
         ${num("pending_walls", "Walls: payment pending")}
         <label class="fld">What it means<input type="text" name="pending_note" maxlength="200" value="${esc(R.pending_note)}" placeholder="Said yes for ${year}, invoice sent."></label>
         ${num("review_walls", "Walls: under review")}
