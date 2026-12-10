@@ -66,7 +66,7 @@
         .hist-row{display:grid;gap:4px;padding:12px 14px;border-bottom:1px solid var(--line)}
         .hist-row:last-child{border-bottom:0}
         .hist-top{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;align-items:baseline}
-        .hist-day{padding:10px 14px;background:var(--raise);font:600 12px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--dim)}
+        .hist-day{padding:10px 14px;background:var(--raise);font-size:13px;font-weight:600;color:var(--muted)}
         .hist-d summary{cursor:pointer;color:var(--muted);font-size:13px;font-weight:600}
         .hist-d ul{margin:6px 0 0;padding-left:18px;display:grid;gap:3px;font-size:14px;overflow-wrap:anywhere}
       </style>

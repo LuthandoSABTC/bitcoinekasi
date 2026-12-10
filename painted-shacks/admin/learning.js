@@ -34,15 +34,15 @@
     if (!c) return ["All weeks done", "p-good"];
     if (c.state === "soon") return [`Week ${c.week_no}: lesson not live yet`, ""];
     if (c.state === "wait") return [`Week ${c.week_no} opens ${fmtDate(c.opens_on)}`, "p-good"];
-    if (c.attempts) return [`Week ${c.week_no}: quiz not passed (${c.attempts} tr${c.attempts === 1 ? "y" : "ies"}, best ${c.best_score})`, "p-bad"];
+    if (c.attempts) return [`Week ${c.week_no}: quiz not passed (${c.attempts} tr${c.attempts === 1 ? "y" : "ies"}, best ${c.best_score})`, "p-warn"];
     if (c.read_done) return [`Week ${c.week_no}: read, quiz not done`, "p-warn"];
-    return [`Week ${c.week_no}: not started`, "p-warn"];
+    return [`Week ${c.week_no}: not started`, ""];
   }
   // 104 weeks are too many for one box each, so this is a plain bar with a mark at the end of every term (8 weeks).
   const TERM = 8;
-  const weekBar = (done, total) => `<span class="wbar" title="${done} of ${total} weeks" style="display:inline-block;position:relative;height:8px;border-radius:4px;width:min(160px,40vw);vertical-align:middle;background:var(--line);overflow:hidden">
+  const weekBar = (done, total) => `<span class="wbar" title="${done} of ${total} weeks" style="display:inline-block;position:relative;height:4px;border-radius:2px;width:min(120px,40vw);vertical-align:middle;background:var(--line);overflow:hidden">
     <i style="position:absolute;inset:0 auto 0 0;width:${total ? Math.min(100, done / total * 100) : 0}%;background:var(--good)"></i>
-    ${Array.from({length: Math.ceil(total / TERM) - 1}, (_, i) => `<b style="position:absolute;top:0;bottom:0;left:${(i + 1) * TERM / total * 100}%;width:1px;background:var(--bg)"></b>`).join("")}</span>`;
+    ${Array.from({length: Math.ceil(total / TERM) - 1}, (_, i) => `<b style="position:absolute;top:0;bottom:0;left:${(i + 1) * TERM / total * 100}%;width:1px;background:var(--panel)"></b>`).join("")}</span>`;
   const termOf = w => Math.ceil(w / TERM);
 
   /* ---------------------------------------------------------------- Learning page */
@@ -143,10 +143,10 @@
         ${rows.map(o => {
           const [cur, cls] = currentText(o.current, d.published);
           const wa = o.current?.state === "ready" ? waLink(o.phone, remindText(o.name, o.current.week_no)) : null;
-          return `<tr><td><a href="#/owner/${esc(o.owner_id)}">${esc(o.name || "Name not added yet")}</a><div class="muted" style="font-size:12px">${o.shacks.length ? "Shack " + o.shacks.join(", ") : "No shack"}</div></td>
-            <td style="white-space:nowrap">${weekBar(o.weeks_done, d.total_weeks)} <span class="num" style="font-size:13px">${o.weeks_done}/${d.total_weeks}</span></td>
+          return `<tr><td>${ownerCell(o.owner_id, o.name, o.shacks.length ? "Shack " + o.shacks.join(", ") : "No shack", o.shacks[0])}</td>
+            <td style="white-space:nowrap">${weekBar(o.weeks_done, d.total_weeks)} <span class="num" style="font-size:13px;margin-left:6px">${o.weeks_done}</span><span class="muted" style="font-size:13px">/${d.total_weeks}</span></td>
             <td class="r"><span class="num">${o.this_period.weeks}</span><span class="muted">/${d.max_weeks}</span><div class="muted" style="font-size:12px">${fmtSats(o.this_period.sats)} sats</div></td>
-            <td><span class="pill ${cls}">${esc(cur)}</span>${!o.has_login ? '<div><span class="pill p-bad" style="margin-top:4px">No app sign-in</span></div>' : o.login_disabled ? '<div><span class="pill p-bad" style="margin-top:4px">Blocked</span></div>' : ""}</td>
+            <td><span class="pill ${cls}">${esc(cur)}</span>${!o.has_login ? '<div><span class="pill p-warn" style="margin-top:4px">No app sign-in</span></div>' : o.login_disabled ? '<div><span class="pill p-bad" style="margin-top:4px">Blocked</span></div>' : ""}</td>
             <td style="white-space:nowrap">${esc(ago(o.last_activity))}</td>
             <td class="r">${wa ? `<a class="btn ghost small" href="${esc(wa)}" target="_blank" rel="noopener">Remind</a>` : ""}</td></tr>`;
         }).join("")}</tbody></table>` : '<div class="empty">No owners match.</div>';

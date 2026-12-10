@@ -188,7 +188,7 @@
           const addr = l.lightning_address || l.owner_address;
           const chk = l.owner_address && l.checked_address === l.owner_address ? (l.address_ok ? '<span class="pill p-good">Works</span>' : `<span class="pill p-bad" title="${esc(l.address_message)}">Problem</span>`) : "";
           const why = l.status !== "pending" ? "" : !l.owner_address ? "No Lightning address" : l.address_ok === 0 && l.checked_address === l.owner_address ? esc(l.address_message) : !l.amount_sats ? "0 weeks: not paid" : "";
-          return `<tr><td><a href="#/owner/${esc(l.owner_id)}">${esc(l.owner_name || "Name not added yet")}</a>${l.shacks ? `<div class="muted" style="font-size:12px">Shack ${esc(l.shacks)}</div>` : ""}</td>
+          return `<tr><td>${ownerCell(l.owner_id, l.owner_name, l.shacks ? "Shack " + l.shacks : "", String(l.shacks || "").split(/[, ]/)[0])}</td>
             <td><span class="mono">${esc(addr || "—")}</span> ${chk}${why ? `<div style="font-size:12px;color:var(--warn)">${why}</div>` : ""}</td>
             <td class="r">${l.status === "pending" && l.reason === "weekly_learning" ? weekSel(l) : esc(l.weeks_earned ?? "")}
               ${l.reason === "weekly_learning" ? `<div class="muted" style="font-size:12px;white-space:nowrap">${l.weeks_by_admin ? `set by hand · app: ${l.app_weeks}${l.status === "pending" ? ` <a href="#" data-useapp="${esc(l.id)}">use app</a>` : ""}` : "from app"}</div>` : ""}</td>
