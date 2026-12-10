@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Installs or updates the Painted Shacks admin, inspector and owner learning apps and the public dashboard on an Ubuntu server (built for "ekasi-server", Ubuntu 22.04, 1 GB RAM).
 #
-# Usage (as root):   bash setup-server.sh 89-125-10-8.sslip.io
-#                    (later, with your own domain: bash setup-server.sh admin.bitcoinekasi.com)
+# Usage (as root):   bash setup-server.sh shacks.bitcoinekasi.com 89-125-10-8.sslip.io
+#   The first name is the main address. Any names after it are older addresses that keep working
+#   exactly as before (same apps, same data), so old links, bookmarks and signed-in phones don't break.
 # Run the same command again any time to update to the latest version. Your data is never touched by an update.
 #
 # What it sets up:
@@ -13,6 +14,7 @@
 set -euo pipefail
 
 DOMAIN="${1:-}"
+OLD_NAMES="${*:2}"
 REPO="https://github.com/LuthandoSABTC/bitcoinekasi"
 BRANCH="${BRANCH:-main}"
 APP=/opt/painted-shacks
@@ -20,6 +22,21 @@ APP=/opt/painted-shacks
 if [[ -z "$DOMAIN" ]]; then echo "Usage: bash setup-server.sh your-domain"; exit 1; fi
 if [[ $EUID -ne 0 ]]; then echo "Please run as root (type: sudo -i, then run this again)."; exit 1; fi
 export DEBIAN_FRONTEND=noninteractive
+
+# The main name must already point at this server, or the HTTPS certificate can't be issued
+# (and too many failed tries make Let's Encrypt block the name for an hour).
+if [[ "$DOMAIN" != *.sslip.io && "${SKIP_DNS_CHECK:-}" != 1 ]]; then
+  points_to="$( (getent ahostsv4 "$DOMAIN" || true) | awk '{print $1}' | sort -u | tr '\n' ' ')"
+  this_server="$(curl -4 -fsS --max-time 10 https://api.ipify.org 2>/dev/null || true) $(hostname -I 2>/dev/null || true)"
+  ok=0; for ip in $points_to; do [[ " $this_server " == *" $ip "* ]] && ok=1; done
+  if [[ $ok != 1 ]]; then
+    echo "$DOMAIN does not point to this server yet (it points to: ${points_to:-nothing})."
+    echo "This server is: $this_server"
+    echo "Wait until the DNS record has spread (usually 5-30 minutes), then run this again."
+    exit 1
+  fi
+  echo "==> $DOMAIN points to this server. Good."
+fi
 
 echo "==> 1/7 Packages"
 apt-get update -y -q
@@ -80,8 +97,9 @@ curl -fsS http://127.0.0.1:3417/api/health >/dev/null || { echo "The app did not
 echo "==> 7/7 HTTPS"
 mkdir -p /etc/caddy/sites
 grep -q 'import sites/\*' /etc/caddy/Caddyfile 2>/dev/null || { [ -s /etc/caddy/Caddyfile ] && cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak; echo 'import sites/*' > /etc/caddy/Caddyfile; }
+SITE_NAMES="$DOMAIN"; for n in $OLD_NAMES; do SITE_NAMES="$SITE_NAMES, $n"; done
 cat > /etc/caddy/sites/painted-shacks <<EOF
-$DOMAIN {
+$SITE_NAMES {
   encode gzip
   handle /api/* {
     reverse_proxy 127.0.0.1:3417
@@ -165,6 +183,7 @@ echo "          Inspector app: https://$DOMAIN/inspect"
 echo "          Owner app:     https://$DOMAIN/learn"
 echo "          Public dashboard: https://$DOMAIN/dashboard"
 echo "          Paid partners:    https://$DOMAIN/painted-shacks-paid-partner-<name> (make each link on the sponsor's page)"
+for n in $OLD_NAMES; do echo "          Old address still working: https://$n"; done
 if [[ ! -s /etc/painted-shacks/blink.env ]]; then
   echo
   echo "Payments: no Blink wallet key yet. When you're ready to pay owners, run:"

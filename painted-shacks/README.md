@@ -69,20 +69,22 @@ Tests: `node --test --disable-warning=ExperimentalWarning public.test.js`
 
 **On bitcoinekasi.com/painted-shacks (WordPress.com).** Two ways, nothing to change on the server:
 
-1. Link: a button or link to `https://89-125-10-8.sslip.io/dashboard/` (works on every WordPress plan).
+1. Link: a button or link to `https://shacks.bitcoinekasi.com/dashboard/` (works on every WordPress plan).
 2. Embed: a Custom HTML block with
-   `<iframe src="https://89-125-10-8.sslip.io/dashboard/?embed=1" style="width:100%;height:2600px;border:0" title="Painted Shacks live dashboard" loading="lazy"></iframe>`
+   `<iframe src="https://shacks.bitcoinekasi.com/dashboard/?embed=1" style="width:100%;height:2600px;border:0" title="Painted Shacks live dashboard" loading="lazy"></iframe>`
    (`?embed=1` hides the dashboard's own top bar). WordPress.com only keeps iframes on plans that allow custom HTML/plugins. The server allows the page to be framed by bitcoinekasi.com and *.wordpress.com only; the admin, inspector and owner apps can never be framed.
 
-When Bitcoin Ekasi gets its own domain for the server (for example `shacks.bitcoinekasi.com`), run the setup again with that name and use it in the link.
+The apps' address is `shacks.bitcoinekasi.com` (DNS: an A record `shacks` → 89.125.10.8 at WordPress.com). The old address `89-125-10-8.sslip.io` keeps working too, so old links and signed-in phones don't break.
 
 ## Install or update on the server
 
 ```
 sudo -i
 curl -fsSL https://raw.githubusercontent.com/LuthandoSABTC/bitcoinekasi/main/painted-shacks/deploy/setup-server.sh -o setup-server.sh
-bash setup-server.sh 89-125-10-8.sslip.io
+bash setup-server.sh shacks.bitcoinekasi.com 89-125-10-8.sslip.io
 ```
+
+The first name is the main address. Names after it are older addresses that keep working the same way. The script stops if the main name doesn't point to the server yet (DNS not spread), so the HTTPS certificate isn't tried too early.
 
 Then create your admin account (the command prints a password once):
 
