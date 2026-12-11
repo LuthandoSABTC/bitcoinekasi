@@ -155,8 +155,8 @@ test("drafting a month sends nothing", async () => {
 test("weeks set the amount, capped at the monthly maximum", async () => {
   const lines = (await api("GET", `/api/payout-batches/${batch}`)).data.lines;
   const id = o => lines.find(l => l.owner_id === o).id;
-  assert.equal((await api("PATCH", `/api/payouts/${id("owner-o1")}`, { weeks_earned: 4 })).data.amount_sats, 28000);
-  assert.equal((await api("PATCH", `/api/payouts/${id("owner-o2")}`, { weeks_earned: 3 })).data.amount_sats, 21000);
+  assert.equal((await api("PATCH", `/api/payouts/${id("owner-o1")}`, { weeks_earned: 4 })).data.amount_sats, 30000);  // 4 × 7,000 + 2,000 data bonus
+  assert.equal((await api("PATCH", `/api/payouts/${id("owner-o2")}`, { weeks_earned: 3 })).data.amount_sats, 23000);
   assert.equal((await api("PATCH", `/api/payouts/${id("owner-o3")}`, { weeks_earned: 4 })).status, 200);
   assert.equal((await api("PATCH", `/api/payouts/${id("owner-o4")}`, { weeks_earned: 4 })).status, 200);
   assert.equal((await api("PATCH", `/api/payouts/${id("owner-o1")}`, { weeks_earned: 5 })).status, 400);
@@ -170,11 +170,43 @@ test("approving needs the right password", async () => {
   assert.equal(world.sent.length, 0);
 });
 
+test("learning sats need a passed cleaning check before pay day", async () => {
+  const insp = (id, shack, on, clean) => api("POST", "/api/inspections", { id, shack_id: shack, inspected_on: on, paint: "good", logo: "yes", clean, photo_count: 0 });
+  assert.equal((await insp("insp-bad-value-1", "s1", "2026-11-20", "sparkling")).status, 400);
+  // The inspection API checks dates against today, so write test inspections straight into the database.
+  const add = (id, shack, on, clean) => app.db.prepare("insert into inspections(id, shack_id, inspected_on, paint, logo, clean, result) values (?,?,?,'good','yes',?,'good')").run(id, shack, on, clean);
+  add("insp-s1-old", "s1", "2026-09-01", "yes");      // too old: outside the 35 days before pay day (27 Nov)
+  add("insp-s1-nov", "s1", "2026-11-20", "partly");
+  add("insp-s2-nov", "s2", "2026-11-20", "yes");
+  const get = async o => (await api("GET", `/api/payout-batches/${batch}`)).data.lines.find(l => l.owner_id === o);
+  let o1 = await get("owner-o1");
+  assert.equal(o1.clean.passes, false);
+  assert.match(o1.clean.why, /needs tidying on 2026-11-20/);
+  assert.equal((await get("owner-o2")).clean.passes, true);
+  const r = await api("POST", "/api/payouts/approve", { ids: [o1.id], password: "correct horse battery" });
+  assert.equal(r.data.approved, 0);
+  assert.match(r.data.skipped[0].why, /cleaning check not passed/);
+  // Admin can pay anyway, but only with a written reason, and it still needs approval to send.
+  assert.equal((await api("PATCH", `/api/payouts/${o1.id}`, { clean_override_note: "ok" })).status, 400);
+  await api("PATCH", `/api/payouts/${o1.id}`, { clean_override_note: "Inspector was sick; checked by phone photo" });
+  o1 = await get("owner-o1");
+  assert.equal(o1.clean.passes, true);
+  assert.equal(o1.clean.overridden, true);
+  assert.equal(o1.clean_override_by, "Admin One");
+  assert.equal(o1.status, "pending");
+  await api("PATCH", `/api/payouts/${o1.id}`, { clean_override_note: "" });
+  assert.equal((await get("owner-o1")).clean.passes, false);
+  // A newer clean inspection passes.
+  add("insp-s1-late", "s1", "2026-11-25", "yes");
+  assert.equal((await get("owner-o1")).clean.passes, true);
+  assert.equal(world.sent.length, 0);
+});
+
 test("approve and send pays only good lines, once", async () => {
   const lines = (await api("GET", `/api/payout-batches/${batch}`)).data.lines;
   const r = await api("POST", "/api/payouts/approve", { ids: lines.map(l => l.id), password: "correct horse battery" });
   assert.equal(r.status, 200, JSON.stringify(r.data));
-  assert.equal(r.data.approved, 2);                    // o1, o2. Skipped: o3 (address check failed), o4 (no address), o5 (0 weeks)
+  assert.equal(r.data.approved, 2, JSON.stringify(r.data.skipped));                    // o1, o2. Skipped: o3 (address check failed), o4 (no address), o5 (0 weeks)
   assert.equal(r.data.skipped.length, 3);
   await waitIdle();
   const after = (await api("GET", `/api/payout-batches/${batch}`)).data.lines;
@@ -184,7 +216,7 @@ test("approve and send pays only good lines, once", async () => {
   assert.equal(by("owner-o1").fee_sats, 2);
   assert.equal(by("owner-o2").status, "paid");
   assert.equal(by("owner-o4").status, "pending");            // no address: skipped
-  assert.deepEqual(world.sent.sort(), [21000, 28000]);
+  assert.deepEqual(world.sent.sort(), [23000, 30000]);
   // Approving the same lines again does nothing.
   const again = await api("POST", "/api/payouts/approve", { ids: [by("owner-o1").id], password: "correct horse battery" });
   assert.equal(again.data.approved, 0);
@@ -312,4 +344,21 @@ test("pay day can be moved for one month (December 2026 is paid on 30 December)"
   assert.ok((await ov()).paydays.some(d => d.period === "2027-01"));
   assert.equal((await api("DELETE", "/api/paydays/2027-01")).status, 200);
   assert.equal(pay.payDay("2027-01"), "2027-01-29");
+});
+
+test("monthly data bonus: added only for owners who earned a week, kept on the line, changeable in settings", async () => {
+  const lines = (await api("GET", `/api/payout-batches/${batch}`)).data.lines;
+  const by = o => lines.find(l => l.owner_id === o);
+  assert.equal(by("owner-o1").data_bonus_sats, 2000);
+  assert.equal(by("owner-o5").data_bonus_sats, 0);           // 0 weeks: no learning sats and no bonus
+  assert.equal(by("owner-o5").amount_sats, 0);
+  const pw = "correct horse battery";
+  assert.equal((await api("PATCH", "/api/payments/settings", { password: pw, data_bonus_sats: 200000 })).status, 400);
+  assert.equal((await api("PATCH", "/api/payments/settings", { password: pw, data_bonus_sats: 12000 })).data.data_bonus_sats, 12000);
+  const o4 = by("owner-o4");                                   // still waiting: a change of weeks uses the new bonus
+  assert.equal((await api("PATCH", `/api/payouts/${o4.id}`, { weeks_earned: 2 })).data.amount_sats, 2 * 7000 + 12000);
+  assert.equal((await api("GET", `/api/payout-batches/${batch}`)).data.lines.find(l => l.owner_id === "owner-o1").amount_sats, 30000); // paid lines keep their amount
+  const csv = (await api("GET", "/api/reports/payouts.csv")).data;
+  assert.match(csv, /Data bonus \(sats\)/);
+  await api("PATCH", "/api/payments/settings", { password: pw, data_bonus_sats: 2000 });
 });

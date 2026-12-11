@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Painted Shacks Partners</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/dashboard/ekasi-sign.png">
+<style>
+@font-face{font-family:"Source Serif 4";font-weight:400;font-display:swap;src:url(/dashboard/fonts/source-serif-4-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:400;font-display:swap;src:url(/dashboard/fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:600;font-display:swap;src:url(/dashboard/fonts/inter-latin-600-normal.woff2) format("woff2")}
+/* Partner view: same look as the public report. Paid partners follow each family's lessons and cleaning inspections. */
+:root{
+  --bg:#f4f6f9;--panel:#ffffff;--ink:#0f1c2e;--ink2:#4f5d70;--line:#dce2ea;--bar:#1f4e8c;--barbg:#e4e9f0;--good:#137a4b;--warn:#a15c00;--bad:#b42318;--brand:#13325b;--brand-soft:rgba(19,50,91,.06);--on-brand:#ffffff;--brand-ink:#13325b;--accent:#c25e00;--accent-soft:rgba(194,94,0,.09);
+  --serif:"Source Serif 4",Georgia,serif;--sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1420;--panel:#142030;--ink:#e7edf4;--ink2:#9aa9bc;--line:#26364a;--bar:#6f9fe0;--barbg:#223247;--good:#4cc38a;--warn:#f0a04b;--bad:#ff8a7a;--brand:#8fb6ec;--brand-soft:rgba(143,182,236,.08);--on-brand:#0c1420;--brand-ink:#e7edf4;--accent:#f0a04b;--accent-soft:rgba(240,160,75,.12);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0c1420;--panel:#142030;--ink:#e7edf4;--ink2:#9aa9bc;--line:#26364a;--bar:#6f9fe0;--barbg:#223247;--good:#4cc38a;--warn:#f0a04b;--bad:#ff8a7a;--brand:#8fb6ec;--brand-soft:rgba(143,182,236,.08);--on-brand:#0c1420;--brand-ink:#e7edf4;--accent:#f0a04b;--accent-soft:rgba(240,160,75,.12);color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{background:var(--bg);color:var(--ink);margin:0}
+body{font:15px/1.55 var(--sans)}
+body{border-top:4px solid var(--brand)}
+h1{color:var(--brand-ink,var(--ink))}
+a{color:inherit;text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+.wrap{max-width:980px;margin:0 auto;padding:28px 16px 56px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.brandmark{display:flex;align-items:center;gap:12px}.logo{display:block;flex:none}.logo img{display:block;width:56px;height:56px;border-radius:50%;box-shadow:0 0 0 1px var(--line)}
+.top a,.top button{letter-spacing:normal;text-transform:none;font-size:13px}
+.top button{background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:4px 10px;font:inherit;cursor:pointer}
+h1{font:400 clamp(30px,6vw,42px)/1.15 var(--serif);margin:14px 0 10px}
+.desc{color:var(--ink2);margin:0 0 18px;max-width:62ch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.rq{margin:12px 0 0;padding:10px 14px;border-left:3px solid var(--brand);background:var(--brand-soft);border-radius:0 8px 8px 0;font-style:italic}
+.rsub{font-size:12px;color:var(--ink2);line-height:1.35}
+.rh{margin:18px 0 6px;font-size:16px}
+.cmp{min-width:0;font-size:13.5px}.cmp td,.cmp th{padding:7px 8px}
+.ctry{display:grid;grid-template-columns:minmax(110px,auto) 1fr 52px;gap:6px 10px;align-items:center;font-size:13.5px;margin:4px 0 0}
+.ctry .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.ctry .bar i{display:block;height:100%;background:var(--brand)}
+.ctry .p{text-align:right;font-variant-numeric:tabular-nums}
+.stats.more{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stats.more .v{font-size:20px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:0 0 20px}
+.stat .k{font-size:12px;color:var(--ink2)}.stat .v{font:400 34px/1.1 var(--serif);margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.login{max-width:380px;margin:40px auto 0;display:grid;gap:12px}
+label{display:grid;gap:4px;font-size:13px;color:var(--ink2)}
+input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.btn{font:600 14px var(--sans);background:var(--brand);color:var(--on-brand);border:0;border-radius:8px;padding:11px 14px;cursor:pointer}
+.err{color:var(--bad);font-size:14px;min-height:1.2em;margin:0}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.toolbar button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:99px;padding:5px 12px;cursor:pointer}
+.toolbar button[aria-pressed="true"]{border-color:var(--brand);color:var(--brand);background:var(--brand-soft)}
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:620px}
+th{text-align:left;font-size:12px;font-weight:600;color:var(--ink2);padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle;font-variant-numeric:tabular-nums}
+tr.mine td{background:var(--brand-soft)}
+.r{text-align:right}
+.meter{display:flex;align-items:center;gap:8px}.meter i{display:block;height:6px;border-radius:3px;background:var(--bar)}.meter span{min-width:52px}
+.meter .bg{flex:1;max-width:120px;height:6px;border-radius:3px;background:var(--barbg);overflow:hidden}
+.pill{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:2px 8px}
+.p-good{color:var(--good);background:color-mix(in srgb,var(--good) 12%,transparent)}
+.p-warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent)}
+.p-bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.muted{color:var(--ink2)}
+.copy{font:600 12px var(--sans);padding:5px 10px;border:1px solid var(--brand);color:var(--brand);background:var(--panel);border-radius:6px;cursor:pointer;min-height:30px}
+td code{font-size:13px;overflow-wrap:anywhere}
+.note{font-size:13px;color:var(--ink2);margin:12px 0 0}
+/* Header picture: the partner's own painted wall (Hermann, 11 Dec 2026), like the public report's cover */
+.hero{position:relative;overflow:hidden;border-radius:14px;margin:18px 0 18px;min-height:240px;display:flex;align-items:flex-end;background:#1d2733 center/cover no-repeat;color:#fff}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,rgba(10,16,26,.1) 15%,rgba(10,16,26,.86) 75%)}
+@media (max-width:600px){.hero h1{font-size:28px}.hero>div{padding:16px}}
+.hero>div{position:relative;z-index:1;padding:20px 22px}
+.hero h1{color:#fff;margin:0 0 6px}
+.hero p{margin:0;color:#e8edf3;max-width:60ch}
+@media (min-width:700px){.hero{min-height:340px}}
+.hero.nophoto{min-height:0;background:var(--panel);color:var(--ink);border:1px solid var(--line)}.hero.nophoto::after{display:none}.hero.nophoto h1{color:var(--brand-ink)}.hero.nophoto p{color:var(--ink2)}
+.adminbar{background:var(--accent-soft);border:1px solid var(--accent);color:var(--ink);border-radius:10px;padding:10px 14px;font-size:14px;margin:14px 0 0}
+.stat .sub{font-size:12px;color:var(--ink2)}
+h2{font-size:18px;margin:0 0 6px}
+.posts{list-style:none;margin:0;padding:0}
+.posts>li{border-top:1px solid var(--line);padding:10px 0}.posts>li:first-child{border-top:0;padding-top:4px}
+.posts .pt{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+details>summary{cursor:pointer;color:var(--brand);font-size:14px;font-weight:600;margin-top:6px;list-style:none}
+details>summary::-webkit-details-marker{display:none}
+details>summary::before{content:"▸ ";}
+details[open]>summary::before{content:"▾ ";}
+details[open]>summary{margin-bottom:8px}
+.money{width:100%;min-width:0;font-size:14px}
+.money td.r,.money th.r{white-space:nowrap}
+.money tfoot td{font-weight:600;border-bottom:0}
+.spent-h{margin:16px 0 4px;font-size:15px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><span class="brandmark"><a class="logo" href="https://bitcoinekasi.com" target="_blank" rel="noopener" aria-label="Bitcoin Ekasi website"><img src="/dashboard/ekasi-sign.png" alt="Bitcoin Ekasi" width="56" height="56"></a><span>Bitcoin Ekasi · Painted Shacks · Partners</span></span>
+    <span style="display:flex;gap:10px;align-items:center"><a href="/dashboard/">Public report →</a><button id="theme" type="button" aria-label="Switch light or dark">◐</button><button id="out" type="button" hidden>Sign out</button></span></div>
+
+  <form class="card login" id="login" hidden>
+    <h1 style="margin:0" id="l-title">Partner page</h1>
+    <p class="desc" style="margin:0" id="l-desc">For paid Painted Shacks partners. Follow how each family is doing with their Bitcoin lessons and cleaning inspections, and how your posts did.</p>
+    <div id="l-fields">
+      <input type="text" name="username" autocomplete="username" hidden>
+      <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
+      <p class="err" id="err" role="alert"></p>
+      <button class="btn" type="submit">Open</button>
+    </div>
+    <p class="note" style="margin:0">Each paid partner has their own private link and password from Bitcoin Ekasi.</p>
+  </form>
+
+  <main id="view" hidden aria-busy="true">
+    <p class="adminbar" id="adminbar" hidden></p>
+    <header class="hero nophoto" id="hero"><div><h1 id="hello">Your painted wall</h1><p id="intro"></p></div></header>
+    <div class="stats">
+      <div class="card stat"><div class="k">Weekly lessons finished</div><div class="v" id="t-les">–</div><div class="sub" id="t-les-sub"></div></div>
+      <div class="card stat"><div class="k">Monthly cleaning checks passed</div><div class="v" id="t-ins">–</div><div class="sub" id="t-ins-sub"></div></div>
+      <div class="card stat"><div class="k">Sats paid to the family</div><div class="v" id="t-paid">–</div><div class="sub" id="t-paid-sub"></div></div>
+    </div>
+    <div class="card" id="pay" hidden>
+      <h2>Your partnership</h2>
+      <div id="pay-rows"></div>
+      <p class="note">Everything in Painted Shacks is counted in sats. The dollar value is only a note of what the payment was worth when it arrived.</p>
+    </div>
+    <div class="card" id="spent" style="margin-top:14px">
+      <h2>Where your sats went</h2>
+      <p class="muted" style="margin:0" id="s-intro"></p>
+      <h3 class="spent-h">Paid to the family</h3><div id="s-family"></div>
+      <h3 class="spent-h">Costs for your wall</h3><div id="s-costs"></div>
+    </div>
+    <div class="card" id="reach" hidden style="margin-top:14px">
+      <h2>Your posts</h2>
+      <p class="muted" style="margin:0 0 6px">Open a post to see how it did. Reach is added about four weeks after posting. Only you see these numbers.</p>
+      <ul class="posts" id="posts"></ul>
+    </div>
+    <div class="card" style="margin-top:14px"><h2 id="fam-h">The family in your shack</h2>
+      <p class="muted" style="margin:0 0 10px">One family lives in each painted shack. They earn their monthly sats by finishing the week's lesson in the Painted Shacks app and keeping the shack and yard clean.</p>
+      <div class="tablewrap"><table>
+      <thead><tr><th>Shack</th><th>Section</th><th>Lessons finished</th><th class="r">This month</th><th>Last cleaning check</th><th class="r">Checks passed</th></tr></thead>
+      <tbody id="rows"></tbody></table></div>
+      <p class="note">Shown by shack number only. Names and phone numbers stay private.</p></div>
+    <div class="card" id="sats" style="margin-top:14px"><h2>Send sats to the family</h2>
+      <p class="muted" style="margin:0 0 10px">The Lightning address of the family whose home carries your logo. Sats you send go straight to their wallet, with nobody in between. Only you see it here: please don't share it publicly.</p>
+      <div class="tablewrap"><table style="min-width:0"><thead><tr><th>Shack</th><th>Lightning address</th><th></th></tr></thead><tbody id="ln-rows"></tbody></table></div></div>
+  </main>
+</div>
+<script src="/dashboard/partners/partners.js"></script>
+</body>
+</html>

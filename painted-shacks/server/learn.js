@@ -42,6 +42,9 @@ function init(ctx) {
   const BOOK_DIR = process.env.LESSON_BOOK_DIR || path.join(__dirname, "..", "content");
   const BOOK_FILE = path.join(BOOK_DIR, "lessons-xh-draft.json");
   const settings = () => db.prepare("select * from learn_settings where id = 1").get();
+  // SateNet data vouchers owners buy with sats (server/vouchers.js). Its shackName is filled in below, once signInLabel exists.
+  const shop = require("./vouchers").init({ db, audit, tx, Bad, readJson, send, settings, dataDir,
+    shackName: id => signInLabel(id) || db.prepare("select full_name from owners where id = ?").get(id)?.full_name || "owner" });
 
   /* ---------------------------------------------------------------- pay period of a finished week */
   function payPeriodFor(day) {
@@ -258,11 +261,15 @@ function init(ctx) {
     });
   }
 
+  // Where owners pay for SateNet data vouchers, or null when the admin switched it off.
+  const dataShop = () => shop.shopInfo();
   function myPeriod(ownerId) {
     const s = pay.settings(), period = payPeriodFor(saToday());
     const weeks = pay.weeksEarned(ownerId, period);
     return { ...periodInfo(period), weeks, paid_weeks: Math.min(weeks, s.max_weeks), max_weeks: s.max_weeks, sats_per_week: s.sats_per_week,
-             sats: Math.min(weeks, s.max_weeks) * s.sats_per_week };
+             // Data bonus: added once a month when the owner finished at least 1 week (for SateNet internet vouchers).
+             data_bonus: s.data_bonus_sats || 0, data_bonus_sats: weeks > 0 ? s.data_bonus_sats || 0 : 0,
+             sats: Math.min(weeks, s.max_weeks) * s.sats_per_week + (weeks > 0 ? s.data_bonus_sats || 0 : 0) };
   }
 
   /* ---------------------------------------------------------------- owner routes: /api/learn/* */
@@ -270,10 +277,13 @@ function init(ctx) {
     // Practice mode: anyone can open the first weeks' lessons and try the quiz. Nothing is saved and no sats are earned.
     if (p.startsWith("/api/learn/demo")) return demoRoutes(req, res, p, method);
     if (p === "/api/learn/shacks" && method === "GET") {
-      const rows = db.prepare(`select s.shack_no, s.name, sp.name sponsor from shacks s join owners o on o.id = s.owner_id
-          join owner_logins l on l.owner_id = o.id left join sponsors sp on sp.id = s.sponsor_id
-          where o.active = 1 and l.disabled = 0 and s.status <> 'removed' order by s.shack_no`).all();
-      return send(res, 200, { shacks: rows.map(s => ({ no: s.shack_no, label: shackLabel(s) })) }, { "Cache-Control": "no-store" });
+      // Every shack is listed. One whose owner can't sign in yet (no owner, no PIN, blocked) is marked so the app can say "ask for a PIN".
+      const rows = db.prepare(`select s.shack_no, s.name, sp.name sponsor,
+            (o.id is not null and o.active = 1 and l.owner_id is not null and l.disabled = 0) ready
+          from shacks s left join owners o on o.id = s.owner_id left join owner_logins l on l.owner_id = o.id
+          left join sponsors sp on sp.id = s.sponsor_id
+          where s.status <> 'removed' order by s.shack_no`).all();
+      return send(res, 200, { shacks: rows.map(s => ({ no: s.shack_no, label: shackLabel(s), ...(s.ready ? {} : { ready: false }) })) }, { "Cache-Control": "no-store" });
     }
     if (p === "/api/learn/login" && method === "POST") {
       const ip = clientIp(req), tries = ipLimited(ip);
@@ -314,6 +324,7 @@ function init(ctx) {
 
     const owner = ownerFromCookie(req);
     if (!owner) throw new Bad("Please sign in. / Ngena kwakhona.", 401);
+    if (p === "/api/learn/data" || p.startsWith("/api/learn/data/")) return shop.ownerRoutes(req, res, p, method, owner);
 
     if (p === "/api/learn/logout" && method === "POST") {
       db.prepare("delete from owner_sessions where token_hash = ?").run(sha256(readCookie(req, OWNER_COOKIE) || ""));
@@ -324,7 +335,7 @@ function init(ctx) {
       const shacks = db.prepare("select shack_no from shacks where owner_id = ? order by shack_no").all(owner.id).map(r => r.shack_no);
       const st = ownerState(owner.id);
       return send(res, 200, { name: owner.full_name, shacks, lightning_address: owner.lightning_address, language: owner.preferred_language,
-        total_weeks: settings().total_weeks, ...st, this_month: myPeriod(owner.id), today: saToday() });
+        total_weeks: settings().total_weeks, ...st, this_month: myPeriod(owner.id), today: saToday(), data_shop: dataShop() });
     }
     if (p === "/api/learn/pin" && method === "POST") {
       const b = await readJson(req);
@@ -378,10 +389,10 @@ function init(ctx) {
       for (const f of fs.existsSync(PIC_DIR) ? fs.readdirSync(PIC_DIR) : []) if (f.endsWith(".jpg") && !keep.has(f)) fs.unlinkSync(path.join(PIC_DIR, f));
     } catch (e) { console.error("picture sweep", e); }
   }
-  function readBody(req, limit) {
+  function readBody(req, limit, tooBig = "That picture is too big.") {
     return new Promise((resolve, reject) => {
       let size = 0; const chunks = [];
-      req.on("data", c => { size += c.length; if (size > limit) { reject(new Bad("That picture is too big.", 413)); req.destroy(); } else chunks.push(c); });
+      req.on("data", c => { size += c.length; if (size > limit) { reject(new Bad(tooBig, 413)); req.destroy(); } else chunks.push(c); });
       req.on("end", () => resolve(Buffer.concat(chunks)));
       req.on("error", reject);
     });
@@ -414,6 +425,8 @@ function init(ctx) {
         current: cur ? { week_no: cur.week_no, state: cur.state, opens_on: cur.opens_on, read_done: cur.read_done, attempts: tries.n, best_score: tries.best } : null,
         this_period: { weeks, sats: Math.min(weeks, ps.max_weeks) * ps.sats_per_week },
         learning_paid_sats: paidSats,
+        // Days in the last two weeks this owner passed a lesson (for the WhatsApp group update).
+        recent_done_on: db.prepare("select completed_on from lesson_completions where owner_id = ? and passed = 1 and completed_on >= ? order by completed_on").all(o.id, addDays(weekStart(saToday()), -7)).map(r => r.completed_on),
       };
     });
     return { period: periodInfo(period), total_weeks: s.total_weeks, published, settings: s, sats_per_week: ps.sats_per_week, max_weeks: ps.max_weeks,
@@ -562,6 +575,7 @@ function init(ctx) {
   }
 
   async function adminRoutes(req, res, p, method, user, url) {
+    if (p.startsWith("/api/data-vouchers")) return shop.adminRoutes(req, res, p, method, user, (r, n) => readBody(r, n, "That file is too big (3 MB at most)."));
     if (p === "/api/learn-admin/progress" && method === "GET") return send(res, 200, progressAll());
     let m = p.match(/^\/api\/learn-admin\/owners\/([\w-]{8,64})$/);
     if (m && method === "GET") return send(res, 200, progressOne(m[1]));
@@ -597,11 +611,16 @@ function init(ctx) {
 
     if (p === "/api/learn-admin/settings" && method === "PATCH") {
       const b = await readJson(req), before = settings(), upd = {};
-      for (const k of ["questions_shown", "pass_correct", "total_weeks", "one_per_week", "demo_weeks"]) {
+      for (const k of ["questions_shown", "pass_correct", "total_weeks", "one_per_week", "demo_weeks", "data_voucher_sats", "data_voucher_rand"]) {
         if (b[k] === undefined) continue;
         const v = k === "one_per_week" ? (b[k] ? 1 : 0) : Number(b[k]);
         if (!Number.isInteger(v) || v < 0) throw new Bad(`${k} must be a whole number`);
         upd[k] = v;
+      }
+      if (b.data_address !== undefined) {
+        const a = String(b.data_address || "").trim().toLowerCase();
+        if (a && !/^[a-z0-9._-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(a)) throw new Bad("The data payment address must be a Lightning address like bitcoinekasi@blink.sv.");
+        upd.data_address = a || null;
       }
       if (b.start_date !== undefined) {
         const d = b.start_date ? String(b.start_date) : null;
@@ -610,6 +629,7 @@ function init(ctx) {
       }
       const next = { ...before, ...upd };
       if (next.demo_weeks > 5) throw new Bad("Practice can show at most 5 weeks.");
+      if (next.data_voucher_sats < 1 || next.data_voucher_sats > 100000) throw new Bad("A data voucher must cost 1 to 100,000 sats.");
       if (next.total_weeks < 1 || next.total_weeks > MAX_WEEKS) throw new Bad(`The course can have 1 to ${MAX_WEEKS} weeks.`);
       if (next.pass_correct > next.questions_shown) throw new Bad("The pass mark can't be more than the number of questions shown.");
       if (Object.keys(upd).length)
@@ -734,7 +754,7 @@ function init(ctx) {
     return undefined;
   }
 
-  return { ownerRoutes, adminRoutes, ownerState, payPeriodFor, progressAll, progressOne, PIC_DIR };
+  return { ownerRoutes, adminRoutes, ownerState, payPeriodFor, progressAll, progressOne, PIC_DIR, shop };
 }
 
 module.exports = { init, weekStart };

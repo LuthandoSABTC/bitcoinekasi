@@ -30,19 +30,42 @@
   const pinText = (name, label, pin) => `Molo${name ? " " + name.split(" ")[0] : ""}! Vula le app ufunde nge-Bitcoin: ${appUrl()} Ngena: khetha ishack yakho${label ? ` (${label})` : ""} kuluhlu, ubhale i-PIN yakho: ${pin}. Ungayitshintsha i-PIN kwi-app. – Bitcoin Ekasi`;
   const remindText = (name, week) => `Molo${name ? " " + name.split(" ")[0] : ""}! Isifundo sakho se-Bitcoin${week ? ` (Iveki ${week})` : ""} sikulindile kwi-app: ${appUrl()} Gqiba isifundo nemibuzo, ufumane i-7,000 sats kule veki. – Bitcoin Ekasi`;
 
+  // Ready-to-paste update for the owners' WhatsApp group: who finished a lesson this week (or last week). Names only, no sats.
+  const dm = d => { const [, m, day] = d.split("-"); return `${+day}/${+m}`; };
+  function groupText(owners, weekFrom, last) {
+    const weekTo = addDaysISO(weekFrom, 6);
+    const done = owners.filter(o => (o.recent_done_on || []).some(x => x >= weekFrom && x <= weekTo))
+      .sort((a, b) => (a.shacks[0] ?? 999) - (b.shacks[0] ?? 999));
+    const who = o => {
+      const first = (o.name || "").trim().split(/\s+/)[0];
+      const sh = o.shacks.length ? `Ishack ${o.shacks.join(", ")}` : "";
+      return first ? (sh ? `${first} (${sh})` : first) : (sh || "Umnini-shack");
+    };
+    const lines = [`📚 *Painted Shacks: Isifundo seveki*`, `Iveki ka-${dm(weekFrom)} ukuya ku-${dm(weekTo)}`, ""];
+    if (done.length) {
+      lines.push(`🏆 Bagqibile ${last ? "kwiveki ephelileyo" : "kule veki"} (${done.length}/${owners.length}):`);
+      done.forEach(o => lines.push(`✅ ${who(o)}`));
+      lines.push("", "Halala! 👏");
+    } else lines.push(`Akukabikho ogqibileyo ${last ? "kwiveki ephelileyo" : "kule veki"}.`);
+    lines.push(last ? "Isifundo esitsha sivulekile. Vula i-app, ufunde, uphendule imibuzo:" : "Abakagqibi, nisenalo ithuba. Vula i-app, ufunde, uphendule imibuzo:",
+      `👉 ${appUrl()}`, "– Bitcoin Ekasi");
+    return { text: lines.join("\n"), count: done.length };
+  }
+  const addDaysISO = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+
   function currentText(c, published) {
     if (!c) return ["All weeks done", "p-good"];
     if (c.state === "soon") return [`Week ${c.week_no}: lesson not live yet`, ""];
     if (c.state === "wait") return [`Week ${c.week_no} opens ${fmtDate(c.opens_on)}`, "p-good"];
-    if (c.attempts) return [`Week ${c.week_no}: quiz not passed (${c.attempts} tr${c.attempts === 1 ? "y" : "ies"}, best ${c.best_score})`, "p-bad"];
+    if (c.attempts) return [`Week ${c.week_no}: quiz not passed (${c.attempts} tr${c.attempts === 1 ? "y" : "ies"}, best ${c.best_score})`, "p-warn"];
     if (c.read_done) return [`Week ${c.week_no}: read, quiz not done`, "p-warn"];
-    return [`Week ${c.week_no}: not started`, "p-warn"];
+    return [`Week ${c.week_no}: not started`, ""];
   }
   // 104 weeks are too many for one box each, so this is a plain bar with a mark at the end of every term (8 weeks).
   const TERM = 8;
-  const weekBar = (done, total) => `<span class="wbar" title="${done} of ${total} weeks" style="display:inline-block;position:relative;height:8px;border-radius:4px;width:min(160px,40vw);vertical-align:middle;background:var(--line);overflow:hidden">
+  const weekBar = (done, total) => `<span class="wbar" title="${done} of ${total} weeks" style="display:inline-block;position:relative;height:4px;border-radius:2px;width:min(120px,40vw);vertical-align:middle;background:var(--line);overflow:hidden">
     <i style="position:absolute;inset:0 auto 0 0;width:${total ? Math.min(100, done / total * 100) : 0}%;background:var(--good)"></i>
-    ${Array.from({length: Math.ceil(total / TERM) - 1}, (_, i) => `<b style="position:absolute;top:0;bottom:0;left:${(i + 1) * TERM / total * 100}%;width:1px;background:var(--bg)"></b>`).join("")}</span>`;
+    ${Array.from({length: Math.ceil(total / TERM) - 1}, (_, i) => `<b style="position:absolute;top:0;bottom:0;left:${(i + 1) * TERM / total * 100}%;width:1px;background:var(--panel)"></b>`).join("")}</span>`;
   const termOf = w => Math.ceil(w / TERM);
 
   /* ---------------------------------------------------------------- Learning page */
@@ -51,14 +74,76 @@
     if (DEMO) return preview();
     if (params.get("t")) tab = params.get("t");
     shell("learning", `<div class="head"><div><h1>Learning</h1><p class="sub">Loading…</p></div></div>`);
-    const tabs = [["progress", "Owner progress"], ["lessons", "Lessons"], ["settings", "Quiz settings"]];
+    const tabs = [["progress", "Owner progress"], ["lessons", "Lessons"], ["vouchers", "Data vouchers"], ["settings", "Quiz settings"]];
     const tabBar = `<div class="chips" style="margin-bottom:16px" role="tablist">${tabs.map(([k, l]) => `<a class="chip" href="#/learning?t=${k}" role="tab" aria-pressed="${tab === k}" style="text-decoration:none">${l}</a>`).join("")}</div>`;
     try {
       if (tab === "lessons") return await lessonsTab(tabBar);
       if (tab === "settings") return await settingsTab(tabBar);
+      if (tab === "vouchers") return await vouchersTab(tabBar);
       return await progressTab(tabBar);
     } catch (err) { $("#main").innerHTML = `<div class="card"><p class="note">${esc(friendlyError(err))}</p></div>`; }
   };
+
+  // SateNet data vouchers: the stock owners buy from in the owner app, and who got which one.
+  async function vouchersTab(tabBar) {
+    const d = await call("GET", "/api/data-vouchers");
+    const c = d.counts, S = d.settings, D = d.detect;
+    const shack = r => r.shack_no ? `Shack ${r.shack_no}` : "";
+    const what = v => v.code ? `<span class="mono">${esc(v.code)}</span>` : `<a href="/api/data-vouchers/${esc(v.id)}/file">📄 ${esc(v.file_name || "voucher file")}</a>`;
+    const ORD = { pending: ["Waiting for payment", "p-or"], paid: ["Paid", "p-good"], expired: ["Not paid (ran out)", ""] };
+    $("#main").innerHTML = `
+      <div class="head"><div><h1>Learning</h1><p class="sub">SateNet data vouchers owners buy with sats in the owner app ("Buy data"). Paid vouchers go to the owner straight away.</p></div></div>
+      ${tabBar}
+      ${!S ? '<div class="note" style="margin-bottom:16px">Buy data is switched off. Set the "Buy data: pay to" address in Quiz settings.</div>'
+        : `<div class="note" style="margin-bottom:16px">Owners pay <b>${esc(S.address)}</b>. ${D.verify_links === false && !D.blink_key ? "This wallet doesn't tell the app when an invoice is paid, so check the wallet and press <b>Mark paid</b> on the order."
+          : D.verify_links === false ? "The app checks payments with the Blink key. If an order stays on \"Waiting\" after the owner paid, check the wallet and press <b>Mark paid</b>."
+          : "The app sees each payment and gives the vouchers by itself. If one ever stays on \"Waiting\" after the owner paid, press <b>Mark paid</b>."}</div>`}
+      <div class="stats" style="margin-bottom:16px">
+        <div class="stat"><span class="lbl">Total vouchers added</span><span class="val">${c.total}</span><span class="muted" style="font-size:13px">all codes and files so far</span></div>
+        <div class="stat hero"><span class="lbl">In stock (we still have)</span><span class="val">${c.stock}</span><span style="font-size:13px">${S ? `${fmtSats(S.voucher_sats)} sats each` : ""}</span></div>
+        <div class="stat"><span class="lbl">Bought by owners</span><span class="val">${c.given}</span><span class="muted" style="font-size:13px">in ${c.paid_orders} paid order${c.paid_orders === 1 ? "" : "s"}</span></div>
+        <div class="stat"><span class="lbl">Waiting for payment</span><span class="val">${c.held}</span><span class="muted" style="font-size:13px">held for open invoices</span></div>
+        <div class="stat"><span class="lbl">Sats received</span><span class="val">${fmtSats(c.sats_received)}</span><span class="muted" style="font-size:13px">from paid orders</span></div></div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+        <form class="card f" id="vpdf"><h2>Upload the SateNet PDF</h2>
+          <p class="muted" style="margin:0">Choose the voucher PDF from SateNet. The app reads every code in it (like 89455-57359) and adds them to the stock. Codes already in the list are skipped, so uploading the same PDF twice is safe.</p>
+          <label class="fld wide">PDF<input type="file" name="pdf" accept="application/pdf" multiple required></label>
+          <div class="actions"><button class="btn" type="submit">Upload PDF</button><span class="muted" id="vpdfprog" style="font-size:13px"></span></div></form>
+      </div>
+      <div class="card" style="margin-top:16px"><h2>Orders</h2>${d.orders.length ? `<div class="scroll"><table class="t"><thead><tr><th>Owner</th><th class="r">Vouchers</th><th class="r">Sats</th><th>Status</th><th>Made</th></tr></thead><tbody>
+        ${d.orders.map(o => `<tr><td>${esc(o.owner_name || "Name not added yet")}<div class="muted" style="font-size:12px">${shack(o)}</div></td><td class="r num">${o.count}</td><td class="r num">${fmtSats(o.amount_sats)}</td>
+          <td><span class="pill ${ORD[o.status][1]}">${ORD[o.status][0]}</span>${o.paid_at ? ` <span class="muted" style="font-size:12px">${esc(when(o.paid_at))}</span>` : ""}
+            ${o.status === "paid" && o.given < o.count ? ` <span class="pill p-bad">${o.given} of ${o.count} given: out of stock, add vouchers and give by hand</span>` : ""}
+            ${o.status !== "paid" ? ` <button class="btn ghost small" type="button" data-opaid="${esc(o.id)}" data-osats="${o.amount_sats}">Mark paid</button>` : ""}</td><td>${esc(when(o.created_at))}</td></tr>`).join("")}
+        </tbody></table></div>` : '<p class="muted" style="margin:0">No orders yet.</p>'}</div>
+      <div class="card" style="margin-top:16px"><h2>In stock</h2>${d.stock.length ? `<div class="list">${d.stock.map(v => `<div class="item"><div class="main"><b>${what(v)}</b><small>Added ${esc(when(v.created_at))}${v.added_by ? " by " + esc(v.added_by) : ""}</small></div>
+          <div class="end"><button class="btn danger small" type="button" data-vdel="${esc(v.id)}">Remove</button></div></div>`).join("")}</div>` : '<p class="muted" style="margin:0">No vouchers in stock. Owners see "No vouchers right now".</p>'}</div>`;
+    $("#vpdf").addEventListener("submit", async e => {
+      e.preventDefault(); const btn = e.target.querySelector("button"), files = [...e.target.pdf.files]; btn.disabled = true;
+      let added = 0, skipped = 0, found = 0;
+      for (const [i, f] of files.entries()) {
+        $("#vpdfprog").textContent = `Reading ${i + 1} of ${files.length}…`;
+        try {
+          const res = await fetch("/api/data-vouchers/pdf", { method: "PUT", credentials: "same-origin", headers: { "Content-Type": "application/pdf", "X-PS-Admin": "1", "X-File-Name": encodeURIComponent(f.name) }, body: f });
+          const j = await res.json().catch(() => ({}));
+          if (!res.ok) { toast(`${f.name}: ${j.error || "upload failed"}`, true); continue; }
+          added += j.added; skipped += j.skipped; found += j.found;
+        } catch (err) { toast(`${f.name}: ${friendlyError(err)}`, true); }
+      }
+      $("#vpdfprog").textContent = "";
+      if (found) toast(`Found ${found} code${found === 1 ? "" : "s"}: added ${added}${skipped ? `, ${skipped} already in the list` : ""}.`);
+      if (found) route(); else btn.disabled = false;
+    });
+    document.querySelectorAll("[data-opaid]").forEach(b => b.addEventListener("click", async () => {
+      if (!confirm(`Only do this if you can see ${fmtSats(b.dataset.osats)} sats from this owner in the wallet. Give them their vouchers now?`)) return;
+      try { const r = await call("POST", `/api/data-vouchers/orders/${b.dataset.opaid}/paid`, {}); toast(r.short ? `Given ${r.given}. ${r.short} short: the stock is empty.` : `Given ${r.given} voucher${r.given === 1 ? "" : "s"}.`); route(); }
+      catch (err) { toast(friendlyError(err), true); }
+    }));
+    document.querySelectorAll("[data-vdel]").forEach(b => b.addEventListener("click", async () => {
+      if (!confirm("Take this voucher out of the stock? Owners won't get it.")) return;
+      try { await call("DELETE", "/api/data-vouchers/" + b.dataset.vdel); route(); } catch (err) { toast(friendlyError(err), true); }
+    }));
+  }
 
   async function progressTab(tabBar) {
     const d = await call("GET", "/api/learn-admin/progress");
@@ -81,10 +166,10 @@
         ${rows.map(o => {
           const [cur, cls] = currentText(o.current, d.published);
           const wa = o.current?.state === "ready" ? waLink(o.phone, remindText(o.name, o.current.week_no)) : null;
-          return `<tr><td><a href="#/owner/${esc(o.owner_id)}">${esc(o.name || "Name not added yet")}</a><div class="muted" style="font-size:12px">${o.shacks.length ? "Shack " + o.shacks.join(", ") : "No shack"}</div></td>
-            <td style="white-space:nowrap">${weekBar(o.weeks_done, d.total_weeks)} <span class="num" style="font-size:13px">${o.weeks_done}/${d.total_weeks}</span></td>
+          return `<tr><td>${ownerCell(o.owner_id, o.name, o.shacks.length ? "Shack " + o.shacks.join(", ") : "No shack", o.shacks[0])}</td>
+            <td style="white-space:nowrap">${weekBar(o.weeks_done, d.total_weeks)} <span class="num" style="font-size:13px;margin-left:6px">${o.weeks_done}</span><span class="muted" style="font-size:13px">/${d.total_weeks}</span></td>
             <td class="r"><span class="num">${o.this_period.weeks}</span><span class="muted">/${d.max_weeks}</span><div class="muted" style="font-size:12px">${fmtSats(o.this_period.sats)} sats</div></td>
-            <td><span class="pill ${cls}">${esc(cur)}</span>${!o.has_login ? '<div><span class="pill p-bad" style="margin-top:4px">No app sign-in</span></div>' : o.login_disabled ? '<div><span class="pill p-bad" style="margin-top:4px">Blocked</span></div>' : ""}</td>
+            <td><span class="pill ${cls}">${esc(cur)}</span>${!o.has_login ? '<div><span class="pill p-warn" style="margin-top:4px">No app sign-in</span></div>' : o.login_disabled ? '<div><span class="pill p-bad" style="margin-top:4px">Blocked</span></div>' : ""}</td>
             <td style="white-space:nowrap">${esc(ago(o.last_activity))}</td>
             <td class="r">${wa ? `<a class="btn ghost small" href="${esc(wa)}" target="_blank" rel="noopener">Remind</a>` : ""}</td></tr>`;
         }).join("")}</tbody></table>` : '<div class="empty">No owners match.</div>';
@@ -92,8 +177,9 @@
     };
     $("#main").innerHTML = `
       <div class="head"><div><h1>Learning</h1><p class="sub">Owners earn ${fmtSats(d.sats_per_week)} sats for each week they read the lesson and pass the quiz in the app, up to ${d.max_weeks} weeks a month.</p></div>
-        <div class="actions"><button class="btn ghost" id="bulkpin" type="button">Make PINs for owners without one</button><a class="btn ghost" href="/learn/" target="_blank" rel="noopener">Open owner app</a></div></div>
+        <div class="actions"><button class="btn" id="waupdate" type="button">WhatsApp group update</button><button class="btn ghost" id="bulkpin" type="button">Make PINs for owners without one</button><a class="btn ghost" href="/learn/" target="_blank" rel="noopener">Open owner app</a></div></div>
       <div id="pinlist"></div>
+      <div id="wacard"></div>
       ${tabBar}
       ${d.published < d.total_weeks ? `<div class="note" style="margin-bottom:16px">${d.published} of ${d.total_weeks} weekly lessons are live. Owners can't go past the last live lesson. <a href="#/learning?t=lessons">Check and publish lessons</a></div>` : ""}
       <div class="stats">
@@ -108,6 +194,32 @@
       <div class="list scroll" id="rows"></div>
       <p class="hint" style="margin-top:12px">"Remind" opens WhatsApp with a ready message to owners who can do a lesson now. Weeks finished after ${fmtDate(P.counts_until)} count for next month's payout.</p>`;
     $("#q").addEventListener("input", e => { query = e.target.value; draw(); });
+    $("#waupdate").addEventListener("click", () => {
+      let last = false;
+      const show = () => {
+        const from = last ? addDaysISO(d.this_week, -7) : d.this_week;
+        const g = groupText(owners, from, last);
+        $("#wacard").innerHTML = `<div class="card" id="wabox"><div class="head" style="margin:0"><div><h2>WhatsApp group update</h2>
+            <p class="sub">Names of owners who finished a lesson and quiz in the app. No sats amounts. Copy it and paste it in the Painted Shacks group, or open WhatsApp and pick the group.</p></div>
+            <div class="actions"><button class="btn ghost small" id="waclose" type="button">Close</button></div></div>
+          <div class="chips" style="margin:12px 0" role="group" aria-label="Which week">
+            <button class="chip" data-wk="0" aria-pressed="${!last}">This week</button><button class="chip" data-wk="1" aria-pressed="${last}">Last week</button></div>
+          <textarea id="watext" rows="${Math.min(22, g.text.split("\n").length + 1)}" style="width:100%;font-family:inherit;font-size:14px" aria-label="Message">${esc(g.text)}</textarea>
+          <div class="actions" style="margin-top:10px"><button class="btn" id="wacopy" type="button">Copy message</button>
+            <a class="btn ghost" id="waopen" href="https://wa.me/?text=${encodeURIComponent(g.text)}" target="_blank" rel="noopener">Open WhatsApp</a></div>
+          <p class="hint" style="margin-top:8px">${g.count} of ${owners.length} active owners. You can change the words before you copy. The isiXhosa wording is a draft for you to check.</p></div>`;
+        $("#watext").addEventListener("input", e => { $("#waopen").href = "https://wa.me/?text=" + encodeURIComponent(e.target.value); });
+        $("#wacopy").addEventListener("click", async () => {
+          const t = $("#watext").value;
+          try { await navigator.clipboard.writeText(t); } catch { $("#watext").select(); document.execCommand("copy"); }
+          toast("Copied. Paste it in the WhatsApp group.");
+        });
+        $("#waclose").addEventListener("click", () => { $("#wacard").innerHTML = ""; });
+        document.querySelectorAll("[data-wk]").forEach(b => b.addEventListener("click", () => { last = b.dataset.wk === "1"; show(); }));
+      };
+      show();
+      $("#wabox").scrollIntoView({ behavior: "smooth" });
+    });
     $("#bulkpin").addEventListener("click", async () => {
       const n = owners.filter(o => !o.has_login && o.shacks.length).length;
       if (!n) return toast("Every owner with a shack already has a PIN. Use \"Make new PIN\" on an owner's page to change one.");
@@ -190,13 +302,15 @@
           <label class="fld">Weeks in the course<input type="number" name="total_weeks" min="1" max="104" value="${s.total_weeks}"></label>
           <label class="fld">Course starts on<input type="date" name="start_date" value="${esc(s.start_date || "")}"><span class="hint">Week 1 opens on this day. Leave empty to open now.</span></label>
           <label class="fld">Practice weeks<input type="number" name="demo_weeks" min="0" max="5" value="${s.demo_weeks ?? 2}"><span class="hint">Anyone can try these first weeks from the owner app's sign-in page ("Try a practice lesson"). Nothing is saved and no sats are earned. 0 turns practice off.</span></label>
+          <label class="fld">Buy data: pay to<input type="text" name="data_address" value="${esc(s.data_address || "")}" placeholder="bitcoinekasi@blink.sv"><span class="hint">Owners buy SateNet vouchers in the app with an invoice from this Lightning address, so the sats land in this wallet. Empty hides the button.</span></label>
+          <label class="fld">One data voucher<input type="number" name="data_voucher_sats" min="1" max="100000" value="${s.data_voucher_sats ?? 500}"><span class="hint">Price in sats. Owners only see sats.</span></label>
           <label class="check fld wide"><input type="checkbox" name="one_per_week" ${s.one_per_week ? "checked" : ""}> One new lesson a week (the next lesson opens on the Monday after finishing one)</label>
         </div>
         <div class="actions"><button class="btn" type="submit">Save</button></div></form>
       <div class="card"><h2>Owner app</h2><p class="muted" style="margin:0">Owners open <a href="/learn/" target="_blank" rel="noopener">${esc(appUrl())}</a> on their phone and sign in with their shack number (or phone number) and a PIN. Make a PIN on the owner's page.</p></div>`;
     $("#ls").addEventListener("submit", async e => {
       e.preventDefault(); const f = new FormData(e.target);
-      try { await call("PATCH", "/api/learn-admin/settings", {questions_shown: Number(f.get("questions_shown")), pass_correct: Number(f.get("pass_correct")), total_weeks: Number(f.get("total_weeks")), one_per_week: !!f.get("one_per_week"), demo_weeks: Number(f.get("demo_weeks")), start_date: f.get("start_date") || null}); toast("Saved"); }
+      try { await call("PATCH", "/api/learn-admin/settings", {questions_shown: Number(f.get("questions_shown")), pass_correct: Number(f.get("pass_correct")), total_weeks: Number(f.get("total_weeks")), one_per_week: !!f.get("one_per_week"), demo_weeks: Number(f.get("demo_weeks")), start_date: f.get("start_date") || null, data_address: f.get("data_address") || "", data_voucher_sats: Number(f.get("data_voucher_sats"))}); toast("Saved"); }
       catch (err) { toast(friendlyError(err), true); }
     });
   }

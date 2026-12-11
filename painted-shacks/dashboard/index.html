@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Painted Shacks Accountability</title>
+<meta name="description" content="Where the Painted Shacks walls are, who supports them, and where the money goes. Live from Bitcoin Ekasi's Painted Shacks apps in JCC Camp, Mossel Bay.">
+<link rel="icon" href="ekasi-sign.png">
+<script>try{if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed')}catch(e){}</script>
+<style>
+@font-face{font-family:"Source Serif 4";font-weight:400;font-display:swap;src:url(fonts/source-serif-4-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format("woff2")}
+/* Layout: a calm one-column report for partners. Cards of numbers, bars, and a ledger. Same data as /dashboard. */
+:root{
+  --bg:#f4f6f9;--panel:#ffffff;--ink:#0f1c2e;--ink2:#4f5d70;--line:#dce2ea;--bar:#1f4e8c;--barbg:#e4e9f0;--in:#137a4b;--brand:#13325b;--brand-soft:rgba(19,50,91,.06);--on-brand:#ffffff;--brand-ink:#13325b;--accent:#c25e00;--accent-soft:rgba(194,94,0,.09);
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;--sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1420;--panel:#142030;--ink:#e7edf4;--ink2:#9aa9bc;--line:#26364a;--bar:#6f9fe0;--barbg:#223247;--in:#4cc38a;--brand:#8fb6ec;--brand-soft:rgba(143,182,236,.08);--on-brand:#0c1420;--brand-ink:#e7edf4;--accent:#f0a04b;--accent-soft:rgba(240,160,75,.12);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0c1420;--panel:#142030;--ink:#e7edf4;--ink2:#9aa9bc;--line:#26364a;--bar:#6f9fe0;--barbg:#223247;--in:#4cc38a;--brand:#8fb6ec;--brand-soft:rgba(143,182,236,.08);--on-brand:#0c1420;--brand-ink:#e7edf4;--accent:#f0a04b;--accent-soft:rgba(240,160,75,.12);color-scheme:dark}
+*{box-sizing:border-box}
+html,body{background:var(--bg);color:var(--ink);margin:0}
+body{font:15px/1.55 var(--sans)}
+body{border-top:4px solid var(--brand)}
+h1{color:var(--brand-ink,var(--ink))}
+a{color:inherit;text-underline-offset:3px}
+a:hover{color:var(--brand)}
+:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+.wrap{max-width:880px;margin:0 auto;padding:28px max(16px,env(safe-area-inset-left,0px)) 56px max(16px,env(safe-area-inset-right,0px))}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.top{align-items:center}
+.brandmark{display:flex;align-items:center;gap:12px}.logo{display:block;flex:none}.logo img{display:block;width:56px;height:56px;border-radius:50%;box-shadow:0 0 0 1px var(--line)}
+.top a{letter-spacing:normal;text-transform:none;font-size:13px}
+.top button{background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:4px 10px;font:inherit;cursor:pointer;letter-spacing:normal;text-transform:none}
+h1{font:400 clamp(32px,6vw,44px)/1.15 var(--serif);margin:14px 0 12px}
+h2{font:400 26px/1.25 var(--serif);margin:0 0 6px}
+h3{font-size:15px;font-weight:600;margin:0 0 4px}
+.lead{font-size:18px;max-width:40ch;margin:0 0 22px}
+.desc{color:var(--ink2);margin:0 0 16px;max-width:62ch}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:0 0 28px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.stat .k{font-size:12px;color:var(--ink2)}
+.stat .v{font:400 40px/1.1 var(--serif);margin:6px 0 4px;font-variant-numeric:tabular-nums}
+.stat .v small{font:400 15px var(--sans);color:var(--ink2)}
+.stat .s{font-size:12px;color:var(--ink2)}
+.toc{margin:0 0 8px}
+.toc a{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);text-decoration:none}
+.toc a span{color:var(--ink2)}
+section{padding:40px 0 0}
+.grp{font-weight:600;margin:4px 0 2px}
+.grp+.row{border-top:0}
+.row{padding:12px 0;border-top:1px solid var(--line)}
+.row .h{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.row .n{font:400 22px var(--serif);font-variant-numeric:tabular-nums}
+.bar{height:6px;border-radius:3px;background:var(--barbg);margin:8px 0 6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--bar);border-radius:3px}
+.bar.muted i{background:var(--ink2);opacity:.6}
+#wallcard .row:first-child{border-top:0;padding-top:0}
+/* Photos: a grid of walls by logo group; tap opens the full-screen viewer (gallery.js). */
+.photohead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.photohead .count{font-size:13px;color:var(--ink2)}
+/* Wall map: every wall by section, coloured by its latest condition */
+:root{--st-good:#137a4b;--st-touch:#b26a00;--st-repaint:#c0392b;--st-none:#8a96a6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--st-good:#4cc38a;--st-touch:#f0a04b;--st-repaint:#ff7b6b;--st-none:#7d8ca0}}
+:root[data-theme="dark"]{--st-good:#4cc38a;--st-touch:#f0a04b;--st-repaint:#ff7b6b;--st-none:#7d8ca0}
+.wm-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 14px;padding:0;list-style:none;font-size:14px}
+.wm-legend li{display:flex;align-items:center;gap:7px}
+.wm-legend b{font-variant-numeric:tabular-nums}
+.wm-dot{width:12px;height:12px;border-radius:50%;flex:none;background:var(--c);box-shadow:0 0 0 2px var(--panel),0 0 0 3px var(--c)}
+.wm-dot.open{background:transparent;box-shadow:inset 0 0 0 2px var(--brand)}
+.wm-sec+.wm-sec{margin-top:12px}
+.wm-sec h3{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.wm-sec h3 .let{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:var(--brand);color:var(--on-brand);font:700 14px var(--sans)}
+.wm-sec h3 small{font:400 13px var(--sans);color:var(--ink2)}
+.wm-sec h3 a{font:500 13px var(--sans);margin-left:auto}
+.wm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.wm-w{position:relative;display:flex;flex-direction:column;gap:2px;min-height:64px;padding:8px 10px 8px 13px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-decoration:none;font:inherit;text-align:left;overflow:hidden}
+.wm-w::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--c)}
+.wm-w.open{border-style:dashed;background:transparent}.wm-w.open::before{display:none}
+button.wm-w{cursor:pointer}button.wm-w:hover{border-color:var(--brand)}
+.wm-w .no{font:700 17px var(--sans);font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:6px}
+.wm-w .no img{height:16px;max-width:40px;object-fit:contain;background:#fff;border-radius:3px;padding:1px 2px}
+.wm-w .lg{font-size:12.5px;line-height:1.25;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wm-w .st{font-size:11.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wm-note{margin:12px 0 0;font-size:13px;color:var(--ink2)}
+@media (max-width:560px){.wm-grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}.wm-w{min-height:58px;padding:7px 8px 7px 11px}.wm-w .d{display:none}}
+.photofilter{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.photofilter button{font:600 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;min-height:34px}
+.photofilter button span{font-weight:400;color:var(--ink2);margin-left:2px}
+.photofilter button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+.photofilter button[aria-pressed="true"] span{color:inherit;opacity:.75}
+.wallphotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.wallphotos figure{margin:0;border-radius:14px;overflow:hidden;background:var(--barbg);box-shadow:0 1px 2px rgba(15,28,46,.06),0 0 0 1px var(--line)}
+.wallphotos a{display:block;position:relative;text-decoration:none;color:#fff}
+.wallphotos img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;transition:transform .35s ease}
+.wallphotos a:hover img{transform:scale(1.035)}
+.wallphotos figcaption{position:absolute;left:0;right:0;bottom:0;padding:28px 12px 10px;background:linear-gradient(to top,rgba(8,14,24,.82),rgba(8,14,24,0));display:flex;flex-direction:column;gap:1px}
+.wallphotos figcaption b{font-weight:600;font-size:15px;line-height:1.25;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+.wallphotos figcaption span{font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.85}
+.wallphotos .placeholder{grid-column:1/-1}
+.photomore{display:block;margin:16px auto 0;font:600 14px var(--sans);color:var(--brand);background:none;border:1px solid var(--line);border-radius:999px;padding:9px 18px;cursor:pointer}
+.photomore:hover{border-color:var(--brand)}
+@media (max-width:560px){.photofilter{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 12px;padding:0 16px}.photofilter::-webkit-scrollbar{display:none}.photofilter button{flex:none}.wallphotos{grid-template-columns:1fr 1fr;gap:8px}.wallphotos figure{border-radius:10px}.wallphotos figcaption{padding:22px 8px 7px}.wallphotos figcaption b{font-size:13px}.wallphotos figcaption span{font-size:10px}}
+.lb{position:fixed;inset:0;z-index:50;background:rgba(6,10,16,.97);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:flex;flex-direction:column;color:#fff}
+.lb[hidden]{display:none}
+.lb-open,.lb-open body{overflow:hidden}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:56px 12px 8px}
+.lb img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;transition:opacity .2s}
+.lb img.loading{opacity:.35}
+.lb-bar{display:flex;align-items:center;gap:12px;padding:12px max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-bottom,0px))}
+.lb-bar .t{flex:1;min-width:0}
+.lb-bar b{display:block;font-size:17px;font-weight:600}
+.lb-bar .t span{font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+.lb-n{font-size:13px;opacity:.75;font-variant-numeric:tabular-nums}
+.lb button{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:50%;width:44px;height:44px;font:400 22px/1 var(--sans);cursor:pointer;display:grid;place-items:center;flex:none}
+.lb button:hover{background:rgba(255,255,255,.22)}
+.lb :focus-visible{outline:2px solid #fff;outline-offset:2px}
+#lb-close{position:absolute;top:max(10px,env(safe-area-inset-top,0px));right:max(10px,env(safe-area-inset-right,0px))}
+@media (min-width:900px){#lb-prev,#lb-next{position:absolute;top:50%;transform:translateY(-50%)}#lb-prev{left:18px}#lb-next{right:18px}.lb-stage{padding:56px 84px 8px}}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{display:inline-block;font-size:13px;padding:4px 10px;border:1px solid var(--line);border-radius:99px;background:var(--brand-soft);color:var(--ink);text-decoration:none}
+a.chip:hover{border-color:var(--brand)}
+.chip small{color:var(--ink2)}
+.chip{vertical-align:middle}
+.chip img.lg{height:18px;max-width:64px;object-fit:contain;vertical-align:-4px;margin:0 6px 0 -4px;background:#fff;border-radius:4px;padding:1px 2px}
+.plogo{height:56px;display:flex;align-items:center;margin:0 0 10px}
+.plogo img{max-height:56px;max-width:180px;object-fit:contain;background:#fff;border-radius:8px;padding:6px 8px;box-shadow:0 0 0 1px var(--line)}
+.row p{margin:0;font-size:13px;color:var(--ink2)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.two ul{margin:8px 0 0;padding-left:20px}
+.two li{margin:6px 0}
+.cols{display:flex;align-items:flex-end;gap:8px;height:170px;margin-top:12px}
+.cols div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.cols b{font-weight:400;font-size:12px;color:var(--ink);margin-bottom:4px}
+.cols i{display:block;width:100%;max-width:44px;background:var(--bar);border-radius:3px 3px 0 0;min-height:2px}
+.cols span{font-size:11px;color:var(--ink2);margin-top:6px}
+.cols .future i{background:var(--barbg)}
+.ledger-sum{display:grid;gap:8px}
+.ledger-sum div{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}
+.ledger-sum .big{border-top:1px solid var(--ink);padding-top:10px;margin-top:4px}
+.ledger-sum .big b{font:400 28px var(--serif)}
+.ledger-sum span:last-child{font:400 20px var(--serif)}
+.tablewrap{overflow-x:auto;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;min-width:520px}
+th{font-weight:600;font-size:12px;color:var(--ink2);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.r{text-align:right}
+td.in{color:var(--in)}
+.partners{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.partners .card p{margin:2px 0;font-size:13px;color:var(--ink2)}
+.partners .links{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:13px}
+[hidden]{display:none!important}
+.tag{display:inline-block;font-size:11px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:99px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+.note{font-size:13px;color:var(--ink2);border-left:3px solid var(--brand);padding:8px 12px;background:var(--brand-soft);border-radius:0 8px 8px 0;margin:14px 0 0;max-width:62ch}
+.empty{color:var(--ink2);font-size:14px;padding:12px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);font-size:12px;color:var(--ink2);display:grid;gap:4px}
+.tag.grey{color:var(--ink2);background:var(--barbg)}
+h2 .tag,h3 .tag{font-family:var(--sans)}
+.draft{font-size:13px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:10px 14px;margin:0 0 22px;background:var(--panel);max-width:70ch}
+.samplenote{font-size:12px;color:var(--accent);border:1px dashed var(--accent);border-radius:8px;padding:8px 12px;margin:0 0 14px;max-width:70ch}
+.big-line{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.bign{font:400 36px var(--serif)}
+.real{font-size:13px;color:var(--ink2);margin:12px 0 0;border-top:1px dashed var(--line);padding-top:10px}
+.real b{color:var(--in);font-weight:600}
+.spend .h{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.spend .pct{font:400 22px var(--serif)}.spend small{color:var(--ink2);font-size:12px;margin-left:6px}
+td .tag{margin-left:4px}td.proof{color:var(--ink2);white-space:nowrap}
+.placeholder{text-align:center;color:var(--ink2);padding:36px 18px}
+ul.plain{padding-left:20px;margin:8px 0 0}ul.plain li,#how ol li{margin:6px 0}
+.reach{display:flex;gap:18px;margin-top:8px}.reach b{display:block;font:400 22px var(--serif);color:var(--ink)}.reach span{font-size:12px;color:var(--ink2)}
+html.embed .top{display:none}
+/* Header photo: small file for phones, bigger one for wide screens; a dark shade keeps the white text readable */
+.cover{position:relative;overflow:hidden;border-radius:14px;margin:18px 0 22px;padding:24px 22px calc(38.75% * .72);background:#1d2733;color:#fff}
+/* The photo sits at the bottom at its own shape, so the shacks are never cut off or covered; its sky fades into the dark top where the text is */
+.cover::before{content:"";position:absolute;left:0;right:0;bottom:0;aspect-ratio:1280/496;background:url(/dashboard/cover-800.jpg) center bottom/cover no-repeat;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 38%);mask-image:linear-gradient(to bottom,transparent 0,#000 38%)}
+@media (min-width:700px){.cover::before{background-image:url(/dashboard/cover-1280.jpg)}}
+.cover>*{position:relative}
+.cover h1{color:#fff;margin:0 0 8px}
+.cover .lead{color:#e8edf3;margin:0;max-width:52ch}
+.cover .lead a{color:#fff}
+@media (max-width:640px){.two{grid-template-columns:1fr}.stat .v{font-size:34px}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app" aria-busy="true">
+  <div class="top"><span class="brandmark"><a class="logo" href="https://bitcoinekasi.com" target="_blank" rel="noopener" aria-label="Bitcoin Ekasi website"><img src="/dashboard/ekasi-sign.png" alt="Bitcoin Ekasi" width="56" height="56"></a><span id="kicker">Bitcoin Ekasi · JCC Camp, Mossel Bay</span></span>
+    <span style="display:flex;gap:10px;align-items:center"><button id="theme" type="button" aria-label="Switch light or dark">◐</button></span></div>
+  <header class="cover">
+    <h1>Painted Shacks Accountability</h1>
+    <p class="lead" id="lead">Loading the latest numbers…</p>
+  </header>
+  <div class="draft" id="draftnote"><b>Draft for the team.</b> Walls, partners and money received come live from the Painted Shacks apps. Parts marked <span class="tag">SAMPLE</span> still use the made-up numbers from the draft, to show how the page will look, until the apps have that information. Parts marked <span class="tag grey">DRAFT 25 NOV</span> are copied from the draft and are not in the apps yet.</div>
+
+  <div class="stats">
+    <div class="card stat"><div class="k">Walls painted</div><div class="v" id="s-walls">–</div><div class="s">Logo walls on family homes</div></div>
+    <div class="card stat"><div class="k" id="s-partners-k">Partners this year</div><div class="v" id="s-partners">–</div><div class="s">Same as "Paid partner" walls below</div></div>
+    <div class="card stat"><div class="k" id="s-paid-k">Paid to families this year</div><div class="v" id="s-paid">–</div><div class="s">All families together</div></div>
+  </div>
+
+  <h3>Inside</h3>
+  <nav class="toc" aria-label="Contents">
+    <a href="#walls">How many walls are there? <span>›</span></a>
+    <a href="#wallmap">Where are the walls, and how do they look? <span>›</span></a>
+    <a href="#agree">What do families agree to? <span id="toc-agree"></span></a>
+    <a href="#learning">Are families learning? <span id="toc-learn"></span></a>
+    <a href="#clean">Are homes kept clean? <span>›</span></a>
+    <a href="#money">Where does the money go? <span id="toc-money"></span></a>
+    <a href="#partners">Who are this year's partners? <span>›</span></a>
+    <a href="#photos">Photos <span>›</span></a>
+    <a href="#how">How this page stays up to date <span>›</span></a>
+  </nav>
+
+  <section id="walls">
+    <h2>How many walls are there?</h2>
+    <p class="desc">Every logo wall is on a family's home. The family keeps the area clean, learns about Bitcoin in the Painted Shacks app and is paid in sats.</p>
+    <div class="card" id="wallcard"></div>
+  </section>
+
+  <section id="wallmap">
+    <h2>Where are the walls, and how do they look?</h2>
+    <p class="desc" id="wm-desc">Every wall in JCC Camp by section, with its condition from the team's last inspection. Tap a wall to see its photo.</p>
+    <div class="card"><ul class="wm-legend" id="wm-legend"></ul><div id="wm-secs"><p class="empty">The walls show here once the data loads.</p></div>
+      <p class="wm-note">Only the wall is shown: its number, its logo and how the paint looks. Families are never named.</p></div>
+  </section>
+
+  <section id="agree">
+    <h2>What do families agree to?</h2>
+    <p class="desc">Every family with a logo wall signs a yearly agreement, written in English and isiXhosa. The program lead and the ward councillor co-sign it.</p>
+    <div class="two">
+      <div class="card"><h3>The family agrees to</h3><ul>
+        <li>Have the logo wall painted on their home.</li>
+        <li>Keep the area around the home clean.</li>
+        <li>Finish the week's Bitcoin lesson and quiz in the Painted Shacks app, in isiXhosa, in their own time.</li></ul></div>
+      <div class="card"><h3>The family receives</h3><ul>
+        <li id="t-pay">A payment in sats for each finished week.</li>
+        <li>A freshly painted wall each year.</li></ul></div>
+    </div>
+    <div class="card" style="margin-top:12px"><div class="big-line"><span class="bign" id="a-n">40</span> <span id="a-t">households have signed this year's agreement</span> <span class="tag" id="a-tag">SAMPLE</span></div></div>
+    <p class="desc" style="margin-top:10px;font-size:13px" id="a-note">Signed copies are kept by Bitcoin Ekasi and never published. <a href="agreement/">Read the blank agreement ›</a>, in English and isiXhosa, or <a href="agreement/painted-shacks-agreement.pdf" target="_blank" rel="noopener">open it as a PDF ↗</a>.</p>
+  </section>
+
+  <section id="learning">
+    <h2>Are families learning?</h2>
+    <p class="desc" id="l-desc">Shack owners do every lesson on their own phones, in the Painted Shacks app: one short lesson and quiz each week, in isiXhosa. They are paid only for lessons finished in the app.</p>
+    <div class="stats" style="margin-bottom:12px">
+      <div class="card stat"><div class="k" id="l-k1">Lessons finished this year</div><div class="v" id="l-lessons">0</div><div class="s" id="l-s1">Each one is a lesson read and a quiz passed</div></div>
+      <div class="card stat"><div class="k" id="l-k2">Households learning this month</div><div class="v" id="l-house">0</div><div class="s" id="l-house-s"></div></div>
+    </div>
+    <div class="card"><h3 id="l-chart-t">Households that finished a lesson, each month</h3><div class="cols" id="l-cols" role="img"></div></div>
+  </section>
+
+  <section id="clean">
+    <h2>Are homes kept clean?</h2>
+    <p class="desc">Inspectors visit each home every month to check that the shack and yard are clean. Families are paid only when their lessons are done and the home passed its cleaning check. These are totals for everyone. Paid partners can follow each family.</p>
+    <div class="stats" style="margin-bottom:0">
+      <div class="card stat"><div class="k" id="c-k1">Cleaning checks this year</div><div class="v" id="c-total">0</div><div class="s" id="c-s1"></div></div>
+      <div class="card stat"><div class="k">Passed</div><div class="v" id="c-pass">0</div><div class="s">Shack and yard clean</div></div>
+      <div class="card stat"><div class="k">Not passed yet</div><div class="v" id="c-fail">0</div><div class="s">Partly clean or not clean</div></div>
+    </div>
+  </section>
+
+  <section id="money">
+    <h2>Where does the money go? <span class="tag m-tag">SAMPLE</span></h2>
+    <p class="samplenote" id="m-note">SAMPLE NUMBERS where marked. Costs like paint, and the money held, are not in the apps yet, so those parts show the draft's made-up numbers. Money received from partners and payouts to families are real.</p>
+    <p class="desc">All amounts are in sats, the small units bitcoin is counted in. One bitcoin is 100 million sats.</p>
+    <div class="card"><h3><span id="m-title">This year so far, in sats</span> <span class="tag m-tag">SAMPLE</span></h3>
+      <div class="ledger-sum" id="m-sum"></div>
+      <p class="real" id="m-real"></p></div>
+    <div class="card" style="margin-top:12px"><h3>What the money paid for <span class="tag m-tag">SAMPLE</span></h3><div id="m-spend"></div></div>
+    <div class="card" style="margin-top:12px"><h3>Every payment, in and out</h3>
+      <p class="desc" style="margin:0;font-size:13px">Lines with a proof link can be checked by anyone. Payouts to families are one line per month, never per family.</p>
+      <p class="desc" id="m-before" hidden style="margin:6px 0 0;font-size:13px">The payouts from May to November 2026 were for attending the monthly Bitcoin classes, before the app. From December, families are paid for lessons finished in the app and passed cleaning inspections.</p>
+      <div class="tablewrap"><table><thead><tr><th>Date</th><th>What for</th><th class="r">In</th><th class="r">Out</th><th>Proof</th></tr></thead><tbody id="m-rows"></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="partners">
+    <h2>Who are this year's partners?</h2>
+    <p class="desc">Each partnership comes with a repainted wall, a video post and a photo post on X and nostr. Each partner sees how many people their posts reached on their own private partner page.</p>
+    <div class="partners" id="p-list"></div>
+    <div class="card" style="margin-top:12px"><h3>For paid partners</h3><p class="desc" style="margin:0">Each paid partner gets a private page with a password, to follow each family's lessons and cleaning inspections by shack number, find the Lightning address of the family on their own wall to send them sats, and see how many people their own posts reached.</p></div>
+  </section>
+
+  <section id="photos">
+    <div class="photohead"><h2>Photos</h2><span class="count" id="photos-count"></span></div>
+    <p class="desc">The painted logo walls in JCC Camp, each named by the logo on the wall. Tap a photo to see it large.</p>
+    <div class="photofilter" id="photofilter" role="group" aria-label="Show photos of" hidden></div>
+    <div class="wallphotos" id="wallphotos"><div class="card placeholder">Wall photos will appear here soon.</div></div>
+    <button type="button" class="photomore" id="photomore" hidden></button>
+  </section>
+
+  <section id="how">
+    <h2>How this page stays up to date</h2>
+    <div class="card"><h3>Straight from the Painted Shacks apps</h3><ul class="plain">
+      <li><b>Walls:</b> each shack and its partner in the admin app. Changes show here within a minute.</li>
+      <li><b>Money in:</b> partner payments recorded in the admin app (Sponsors, Add payment).</li>
+      <li><b>Money out:</b> the monthly Lightning payouts to families, sent from the admin app.</li>
+      <li><b>Learning:</b> lessons and quizzes finished in the owner app.</li>
+      <li><b>Typed in the admin app</b> (Public report page): costs and donations, money left over from last year, signed agreements, proof links, partner video posts and reach, and walls waiting on payment or under review. Until a part is filled in, the draft's text stays and is marked.</li>
+      <li><b>Wall photos:</b> one per wall, taken by the team. An admin can change each one on the shack's page in the admin app.</li></ul></div>
+    <div class="card" style="margin-top:12px" id="q-card"><h3>Questions to settle before it goes public</h3><ol id="q-list"></ol></div>
+  </section>
+
+  <footer>
+    <span>Live from the Painted Shacks apps on Bitcoin Ekasi's own server, updated every minute.</span>
+    <span>Families are never named. Only totals and shack numbers are shown.</span>
+    <span id="updated"></span>
+  </footer>
+</div>
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Wall photo" hidden>
+  <button type="button" id="lb-close" aria-label="Close">✕</button>
+  <div class="lb-stage"><img id="lb-img" alt=""></div>
+  <div class="lb-bar">
+    <button type="button" id="lb-prev" aria-label="Previous photo">‹</button>
+    <div class="t"><b id="lb-name"></b><span id="lb-tag"></span></div>
+    <span class="lb-n" id="lb-n"></span>
+    <button type="button" id="lb-next" aria-label="Next photo">›</button>
+  </div>
+</div>
+<script src="gallery.js"></script>
+<script src="accountability.js"></script>
+</body>
+</html>
