@@ -67,6 +67,30 @@ tr.mine td{background:var(--brand-soft)}
 .copy{font:600 12px var(--sans);padding:5px 10px;border:1px solid var(--brand);color:var(--brand);background:var(--panel);border-radius:6px;cursor:pointer;min-height:30px}
 td code{font-size:13px;overflow-wrap:anywhere}
 .note{font-size:13px;color:var(--ink2);margin:12px 0 0}
+/* Header picture: the partner's own painted wall (Hermann, 11 Dec 2026), like the public report's cover */
+.hero{position:relative;overflow:hidden;border-radius:14px;margin:18px 0 18px;min-height:240px;display:flex;align-items:flex-end;background:#1d2733 center/cover no-repeat;color:#fff}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,rgba(10,16,26,.1) 15%,rgba(10,16,26,.86) 75%)}
+@media (max-width:600px){.hero h1{font-size:28px}.hero>div{padding:16px}}
+.hero>div{position:relative;z-index:1;padding:20px 22px}
+.hero h1{color:#fff;margin:0 0 6px}
+.hero p{margin:0;color:#e8edf3;max-width:60ch}
+@media (min-width:700px){.hero{min-height:340px}}
+.hero.nophoto{min-height:0;background:var(--panel);color:var(--ink);border:1px solid var(--line)}.hero.nophoto::after{display:none}.hero.nophoto h1{color:var(--brand-ink)}.hero.nophoto p{color:var(--ink2)}
+.adminbar{background:var(--accent-soft);border:1px solid var(--accent);color:var(--ink);border-radius:10px;padding:10px 14px;font-size:14px;margin:14px 0 0}
+.stat .sub{font-size:12px;color:var(--ink2)}
+h2{font-size:18px;margin:0 0 6px}
+.posts{list-style:none;margin:0;padding:0}
+.posts>li{border-top:1px solid var(--line);padding:10px 0}.posts>li:first-child{border-top:0;padding-top:4px}
+.posts .pt{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+details>summary{cursor:pointer;color:var(--brand);font-size:14px;font-weight:600;margin-top:6px;list-style:none}
+details>summary::-webkit-details-marker{display:none}
+details>summary::before{content:"▸ ";}
+details[open]>summary::before{content:"▾ ";}
+details[open]>summary{margin-bottom:8px}
+.money{width:100%;min-width:0;font-size:14px}
+.money td.r,.money th.r{white-space:nowrap}
+.money tfoot td{font-weight:600;border-bottom:0}
+.spent-h{margin:16px 0 4px;font-size:15px}
 </style>
 </head>
 <body>
@@ -87,40 +111,38 @@ td code{font-size:13px;overflow-wrap:anywhere}
   </form>
 
   <main id="view" hidden aria-busy="true">
-    <h1 id="hello">Family progress</h1>
-    <p class="desc" id="intro"></p>
+    <p class="adminbar" id="adminbar" hidden></p>
+    <header class="hero nophoto" id="hero"><div><h1 id="hello">Your painted wall</h1><p id="intro"></p></div></header>
     <div class="stats">
-      <div class="card stat"><div class="k">Families on your walls</div><div class="v" id="t-fam">–</div></div>
-      <div class="card stat"><div class="k">Lessons finished</div><div class="v" id="t-les">–</div></div>
-      <div class="card stat"><div class="k">Cleaning checks passed</div><div class="v" id="t-ins">–</div></div>
-      <div class="card stat"><div class="k">Clean at last check</div><div class="v" id="t-now">–</div></div>
+      <div class="card stat"><div class="k">Weekly lessons finished</div><div class="v" id="t-les">–</div><div class="sub" id="t-les-sub"></div></div>
+      <div class="card stat"><div class="k">Monthly cleaning checks passed</div><div class="v" id="t-ins">–</div><div class="sub" id="t-ins-sub"></div></div>
+      <div class="card stat"><div class="k">Sats paid to the family</div><div class="v" id="t-paid">–</div><div class="sub" id="t-paid-sub"></div></div>
     </div>
     <div class="card" id="pay" hidden>
-      <h2 style="margin:0 0 6px;font-size:18px">Your partnership</h2>
+      <h2>Your partnership</h2>
       <div id="pay-rows"></div>
       <p class="note">Everything in Painted Shacks is counted in sats. The dollar value is only a note of what the payment was worth when it arrived.</p>
     </div>
-    <div class="card" id="reach" hidden>
-      <h2 style="margin:0 0 6px;font-size:18px">Your video and photo posts, and reach</h2>
-      <p class="muted" id="r-post" style="margin:0"></p>
-      <p class="muted" id="r-photo" style="margin:4px 0 0"></p>
-      <div class="stats" style="margin-top:12px">
-        <div class="stat"><div class="k">Impressions on X</div><div class="v" id="r-imp">–</div></div>
-        <div class="stat"><div class="k">Video views</div><div class="v" id="r-views">–</div></div>
-      </div>
-      <div class="stats more" id="r-more" style="margin-top:8px" hidden></div>
-      <p id="r-context" style="margin:10px 0 0" hidden></p>
-      <div id="r-details" hidden></div>
-      <div id="r-story" hidden><h3 style="margin:16px 0 6px;font-size:16px">Your storytelling series</h3><ul id="r-story-list" style="margin:0;padding-left:0;list-style:none"></ul></div>
-      <p class="note" id="r-note"></p>
+    <div class="card" id="spent" style="margin-top:14px">
+      <h2>Where your sats went</h2>
+      <p class="muted" style="margin:0" id="s-intro"></p>
+      <h3 class="spent-h">Paid to the family</h3><div id="s-family"></div>
+      <h3 class="spent-h">Costs for your wall</h3><div id="s-costs"></div>
     </div>
-    <div class="card" style="margin-top:14px"><div class="tablewrap"><table>
-      <thead><tr><th>Shack</th><th>Section</th><th>Logo</th><th>Lessons finished</th><th class="r">This month</th><th>Last cleaning check</th><th class="r">Clean</th></tr></thead>
+    <div class="card" id="reach" hidden style="margin-top:14px">
+      <h2>Your posts</h2>
+      <p class="muted" style="margin:0 0 6px">Open a post to see how it did. Reach is added about four weeks after posting. Only you see these numbers.</p>
+      <ul class="posts" id="posts"></ul>
+    </div>
+    <div class="card" style="margin-top:14px"><h2 id="fam-h">The family in your shack</h2>
+      <p class="muted" style="margin:0 0 10px">One family lives in each painted shack. They earn their monthly sats by finishing the week's lesson in the Painted Shacks app and keeping the shack and yard clean.</p>
+      <div class="tablewrap"><table>
+      <thead><tr><th>Shack</th><th>Section</th><th>Lessons finished</th><th class="r">This month</th><th>Last cleaning check</th><th class="r">Checks passed</th></tr></thead>
       <tbody id="rows"></tbody></table></div>
-      <p class="note">Families are shown by shack number only. Names and phone numbers stay private. "Clean" counts monthly checks where the inspector found the shack and yard clean.</p></div>
-    <div class="card" id="sats" style="margin-top:14px"><h2 style="margin:0 0 4px">Send sats to a family</h2>
+      <p class="note">Shown by shack number only. Names and phone numbers stay private.</p></div>
+    <div class="card" id="sats" style="margin-top:14px"><h2>Send sats to the family</h2>
       <p class="muted" style="margin:0 0 10px">The Lightning address of the family whose home carries your logo. Sats you send go straight to their wallet, with nobody in between. Only you see it here: please don't share it publicly.</p>
-      <div class="tablewrap"><table style="min-width:0"><thead><tr><th>Shack</th><th>Logo</th><th>Lightning address</th><th></th></tr></thead><tbody id="ln-rows"></tbody></table></div></div>
+      <div class="tablewrap"><table style="min-width:0"><thead><tr><th>Shack</th><th>Lightning address</th><th></th></tr></thead><tbody id="ln-rows"></tbody></table></div></div>
   </main>
 </div>
 <script src="/dashboard/partners/partners.js"></script>

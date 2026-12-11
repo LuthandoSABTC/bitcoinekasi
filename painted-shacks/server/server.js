@@ -51,7 +51,7 @@ const T = {
             show_publicly: "bool", proof_url: "url", notes: "text" } },
   // Public report (/dashboard): costs and other money in, and each partner's video post. Everything here is public.
   report_entries: {
-    cols: { entry_date: "date!", direction: "text!", category: "text", what: "text!", amount_sats: "int!", proof_url: "url" } },
+    cols: { entry_date: "date!", direction: "text!", category: "text", what: "text!", amount_sats: "int!", proof_url: "url", shack_id: "id" } },
   past_payouts: {
     cols: { period: "text!", paid_on: "date!", households: "int!", amount_sats: "int!", proof_url: "url" } },
   partner_posts: {
@@ -96,6 +96,7 @@ function clean(table, body, isNew) {
     if ("category" in out && out.category !== null && !["paint", "running", "partnerships", "donation", "other"].includes(out.category)) throw new Bad("Choose what kind of line this is.");
     if ("amount_sats" in out && !(out.amount_sats > 0)) throw new Bad("The amount must be more than 0 sats.");
     if (out.category === null) delete out.category;
+    if (out.shack_id && !db.prepare("select 1 from shacks where id = ?").get(out.shack_id)) throw new Bad("That wall doesn't exist.");
   }
   if (table === "past_payouts") {
     if ("period" in out && !/^\d{4}-(0[1-9]|1[0-2])$/.test(out.period)) throw new Bad("Choose the month.");

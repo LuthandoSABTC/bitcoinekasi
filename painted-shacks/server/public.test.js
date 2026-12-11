@@ -229,6 +229,25 @@ test("partner view: one private link and password per paid sponsor; families by 
   assert.ok(d.families.some(f => f.your_wall && f.lightning_address === "thandi@blink.sv"), "a paid partner sees the address of the family on its own wall");
   assert.ok(d.families.every(f => f.your_wall || f.lightning_address === null), "never other families' addresses");
   assert.ok(d.families.every(f => f.lightning_address !== "sipho@private.example"), "unless an admin turned it off");
+  // Where the sats went (Hermann, 11 Dec 2026): only this partner's family's paid payouts and costs tagged to its own walls.
+  assert.equal(d.spent.to_family_sats, 28000, "the payout to the family on its own wall, never other families'");
+  assert.deepEqual(d.spent.to_family.map(p => p.sats), [28000]);
+  assert.equal(d.spent.received_sats, 3095490);
+  assert.equal(d.payments[0].purpose, null, "the default purpose isn't repeated");
+  assert.equal((await call("POST", "/api/report_entries", { entry_date: "2026-12-05", direction: "out", category: "paint", what: "Touch-up paint shack 7", amount_sats: 15000, shack_id: "s1" })).status, 201);
+  assert.equal((await call("POST", "/api/report_entries", { entry_date: "2026-12-05", direction: "out", category: "paint", what: "Other wall paint", amount_sats: 9000, shack_id: "s2" })).status, 201);
+  assert.equal((await call("POST", "/api/report_entries", { entry_date: "2026-12-05", direction: "out", what: "x", amount_sats: 1, shack_id: "nope" })).status, 400);
+  const d2 = await (await call("GET", "/api/partner/progress", undefined, pc)).json();
+  assert.deepEqual(d2.spent.wall_costs.map(c => [c.what, c.sats, c.shack_no]), [["Touch-up paint shack 7", 15000, 7]], "only costs for its own walls");
+  assert.deepEqual(d2.walls.map(w => w.shack_no), [7, 9]);
+  // Admins open any partner page from the admin app, with no partner password; partners and strangers can't use that door.
+  const av = await call("GET", "/api/partner-links/view/fedi");
+  assert.equal(av.status, 200);
+  const avd = await av.json();
+  assert.equal(avd.admin_view, true); assert.equal(avd.sponsor, "Fedi"); assert.equal(avd.spent.to_family_sats, 28000);
+  assert.equal((await call("GET", "/api/partner-links/view/fedi", undefined, pc)).status, 401, "a partner sign-in can't use the admin view");
+  assert.equal((await call("GET", "/api/partner-links/view/fedi", undefined, "")).status, 401);
+  assert.equal((await call("GET", "/api/partner-links/view/nobody")).status, 404);
 
   q("update sponsors set payment_status = 'lapsed' where id = 'spn1'").run();
   assert.equal((await call("GET", "/api/partner/progress", undefined, pc)).status, 403, "a lapsed sponsor loses access at once");

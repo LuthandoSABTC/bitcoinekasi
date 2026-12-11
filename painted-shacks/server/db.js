@@ -456,6 +456,10 @@ function open(file) {
   // 2026-11-27: a public proof link (transaction or invoice) on each sponsor payment, shown on the report's ledger.
   if (!db.prepare("select 1 from pragma_table_info('sponsor_payments') where name = 'proof_url'").get())
     db.exec("alter table sponsor_payments add column proof_url text");
+  // 2026-12-11 (Hermann): a cost can be tagged to one wall, so that wall's paid partner sees it on its page under "Where your sats went".
+  if (db.prepare("select 1 from sqlite_master where type = 'table' and name = 'report_entries'").get() &&
+      !db.prepare("select 1 from pragma_table_info('report_entries') where name = 'shack_id'").get())
+    db.exec("alter table report_entries add column shack_id text references shacks(id) on delete set null");
   // 2026-11-27: monthly payouts to families made before the payout screen existed (from the attendance register sheet,
   // one tab per month). Totals only, never per family. Shown on the public report next to payouts sent from the app.
   if (!db.prepare("select 1 from sqlite_master where type = 'table' and name = 'past_payouts'").get()) {

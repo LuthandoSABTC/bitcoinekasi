@@ -3,7 +3,7 @@
 // Rules this file keeps:
 //  * Only sponsors whose payment status is "Paying" can sign in or see anything. This is checked on every request,
 //    so a sponsor that lapses loses access straight away.
-//  * Families are shown by shack number, section and logo only. Never names, phone numbers, PINs,
+//  * Families are shown by shack number, section and logo only (plus the wall's PUBLIC photo as header). Never names, phone numbers, PINs,
 //    notes, inspection notes or photos.
 //  * A partner sees the Lightning address of the families on ITS OWN walls only (e.g. Aqua sees Avela's), so it can send
 //    them sats (Luthando, 9 Dec 2026). Never other families' addresses. An admin can hide one (owner page tick box).
@@ -32,6 +32,9 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
         where x.token_hash = ? and x.expires_at > ?`).get(sha256(tok), Date.now()) || null;
   }
   const isPaid = u => u && u.payment_status === "paying";
+  const saDay = iso => (iso ? new Date(Date.parse(iso) + 2 * 3600e3).toISOString().slice(0, 10) : null);
+  // The first payday with app payouts (30 Dec 2026), so an empty list can say when the first one comes.
+  const firstPayday = () => { try { return db.prepare("select min(pay_date) d from paydays where pay_date >= date('now')").get()?.d || null; } catch { return null; } };
 
   // Extra parts of a partner report (partner_posts.details, JSON): only known keys, text and numbers only.
   function detailsOf(raw) {
@@ -99,11 +102,31 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
                           .map(k => [k, v[k] ?? null])),
                         context: v.reach_context || null, story: storyOf(v.story, link), details: detailsOf(v.details) } : null;
     // This sponsor's own payments: sats first; the dollar value when received only as a note (Luthando, 2 Dec 2026).
+    // The default purpose ("Painted Shacks") is left out: every payment is for the wall (Hermann, 11 Dec 2026). A typed purpose still shows.
     const payments = db.prepare("select received_on, purpose, amount_sats, usd_when_received, renews_on from sponsor_payments where sponsor_id = ? order by received_on desc")
-      .all(u.sponsor_id).map(p => ({ received_on: p.received_on, purpose: p.purpose === "Painted Shacks" ? "Logo on a shack" : p.purpose, sats: p.amount_sats,
+      .all(u.sponsor_id).map(p => ({ received_on: p.received_on, purpose: !p.purpose || p.purpose === "Painted Shacks" ? null : p.purpose, sats: p.amount_sats,
         usd_when_received: p.usd_when_received ?? null, renews_on: p.renews_on || null }));
+    // Where the sats went, for this partner's own walls only (Hermann, 11 Dec 2026): every payout sent to the family, and every cost
+    // an admin tagged to the wall (admin Public report > line > "Which wall"). Only paid payouts; never other families'.
+    const ownWalls = shacks.map(s => s.id), ownOwners = [...seen];
+    const inList = a => a.map(() => "?").join(",") || "null";
+    const paidOut = ownOwners.length ? db.prepare(`select p.paid_at, p.period, p.reason, p.weeks_earned, p.data_bonus_sats, p.amount_sats from payouts p
+        where p.status = 'paid' and p.owner_id in (${inList(ownOwners)}) order by p.paid_at desc`).all(...ownOwners)
+      .map(p => ({ paid_on: saDay(p.paid_at), period: p.period, reason: p.reason, weeks: p.weeks_earned, data_bonus_sats: p.data_bonus_sats || 0, sats: p.amount_sats })) : [];
+    const hasWallCol = !!db.prepare("select 1 from pragma_table_info('report_entries') where name = 'shack_id'").get();
+    const wallCosts = hasWallCol && ownWalls.length ? db.prepare(`select e.entry_date, e.category, e.what, e.amount_sats, e.proof_url, s.shack_no from report_entries e
+        join shacks s on s.id = e.shack_id where e.direction = 'out' and e.shack_id in (${inList(ownWalls)}) order by e.entry_date desc`).all(...ownWalls)
+      .map(e => ({ date: e.entry_date, category: e.category, what: e.what, sats: e.amount_sats, shack_no: e.shack_no, proof: link(e.proof_url) })) : [];
+    // The wall's public photo (the same one as on the public report) as this page's header picture.
+    const photo = ownWalls.length ? db.prepare(`select w.id, s.shack_no from wall_photos w join shacks s on s.id = w.shack_id
+        where w.shack_id in (${inList(ownWalls)}) order by s.shack_no limit 1`).get(...ownWalls) : null;
+    const walls = db.prepare("select shack_no, area from shacks where sponsor_id = ? and status <> 'removed' order by shack_no").all(u.sponsor_id)
+      .map(w => ({ shack_no: w.shack_no, section: (w.area || "").trim() || null }));
     return {
       sponsor: u.sponsor, link: u.slug, reach, payments, today, total_weeks: ls.total_weeks || 20, start_date: ls.start_date || null, families: rows,
+      walls, wall_photo: photo ? { src: "/api/public/wall-photo/" + photo.id + ".jpg", shack_no: photo.shack_no } : null,
+      spent: { to_family: paidOut, to_family_sats: paidOut.reduce((t, p) => t + p.sats, 0), wall_costs: wallCosts, wall_costs_sats: wallCosts.reduce((t, e) => t + e.sats, 0),
+               received_sats: payments.reduce((t, p) => t + (p.sats || 0), 0), first_app_payday: firstPayday() },
       totals: { families: rows.length, lessons: rows.reduce((t, r) => t + r.lessons_done, 0), inspections: rows.reduce((t, r) => t + r.inspections, 0),
                 passed: rows.reduce((t, r) => t + r.inspections_passed, 0), latest_good: rows.filter(r => r.latest_inspection === "yes").length },
     };
@@ -153,6 +176,15 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
   async function adminRoutes(req, res, p, method, user) {
     if (p === "/api/partner-links" && method === "GET")
       return send(res, 200, db.prepare("select sponsor_id, slug, last_login_at, created_at from partner_links order by slug").all());
+    // Admins (signed in to the admin app) open any partner page as that partner sees it, with no partner password
+    // (Hermann, 11 Dec 2026: one URL and one login for the team). Works even while a sponsor isn't Paying, as a preview.
+    const v = p.match(/^\/api\/partner-links\/view\/([a-zA-Z0-9-]{2,40})$/);
+    if (v && method === "GET") {
+      const l = db.prepare(`select l.slug, l.sponsor_id, sp.name as sponsor, sp.payment_status from partner_links l join sponsors sp on sp.id = l.sponsor_id
+          where l.slug = ?`).get(v[1].toLowerCase());
+      if (!l) throw new Bad("This link doesn't exist.", 404);
+      return send(res, 200, { ...progress(l), admin_view: true, paying: l.payment_status === "paying" });
+    }
     const m = p.match(/^\/api\/partner-links\/([\w-]{1,64})(\/password)?$/);
     if (!m) return false;
     const sponsorId = m[1];
