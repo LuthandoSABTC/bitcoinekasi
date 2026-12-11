@@ -202,6 +202,7 @@ test("admin progress view shows each owner's weeks, current lesson and last acti
   assert.equal(r.data.published, 2); assert.equal(r.data.total_weeks, 104);
   const t = r.data.owners.find(o => o.owner_id === owner1);
   assert.equal(t.has_login, true); assert.ok(t.last_activity); assert.deepEqual(t.shacks, [7]);
+  assert.ok(Array.isArray(t.recent_done_on), "recent lesson days for the WhatsApp group update");
   const n = r.data.owners.find(o => o.owner_id === "own00003");
   assert.equal(n.has_login, false); assert.equal(n.weeks_done, 0); assert.equal(n.current.week_no, 1);
   const one = await api("admin", "GET", `/api/learn-admin/owners/${owner1}`);

@@ -30,6 +30,29 @@
   const pinText = (name, label, pin) => `Molo${name ? " " + name.split(" ")[0] : ""}! Vula le app ufunde nge-Bitcoin: ${appUrl()} Ngena: khetha ishack yakho${label ? ` (${label})` : ""} kuluhlu, ubhale i-PIN yakho: ${pin}. Ungayitshintsha i-PIN kwi-app. – Bitcoin Ekasi`;
   const remindText = (name, week) => `Molo${name ? " " + name.split(" ")[0] : ""}! Isifundo sakho se-Bitcoin${week ? ` (Iveki ${week})` : ""} sikulindile kwi-app: ${appUrl()} Gqiba isifundo nemibuzo, ufumane i-7,000 sats kule veki. – Bitcoin Ekasi`;
 
+  // Ready-to-paste update for the owners' WhatsApp group: who finished a lesson this week (or last week). Names only, no sats.
+  const dm = d => { const [, m, day] = d.split("-"); return `${+day}/${+m}`; };
+  function groupText(owners, weekFrom, last) {
+    const weekTo = addDaysISO(weekFrom, 6);
+    const done = owners.filter(o => (o.recent_done_on || []).some(x => x >= weekFrom && x <= weekTo))
+      .sort((a, b) => (a.shacks[0] ?? 999) - (b.shacks[0] ?? 999));
+    const who = o => {
+      const first = (o.name || "").trim().split(/\s+/)[0];
+      const sh = o.shacks.length ? `Ishack ${o.shacks.join(", ")}` : "";
+      return first ? (sh ? `${first} (${sh})` : first) : (sh || "Umnini-shack");
+    };
+    const lines = [`📚 *Painted Shacks: Isifundo seveki*`, `Iveki ka-${dm(weekFrom)} ukuya ku-${dm(weekTo)}`, ""];
+    if (done.length) {
+      lines.push(`🏆 Bagqibile ${last ? "kwiveki ephelileyo" : "kule veki"} (${done.length}/${owners.length}):`);
+      done.forEach(o => lines.push(`✅ ${who(o)}`));
+      lines.push("", "Halala! 👏");
+    } else lines.push(`Akukabikho ogqibileyo ${last ? "kwiveki ephelileyo" : "kule veki"}.`);
+    lines.push(last ? "Isifundo esitsha sivulekile. Vula i-app, ufunde, uphendule imibuzo:" : "Abakagqibi, nisenalo ithuba. Vula i-app, ufunde, uphendule imibuzo:",
+      `👉 ${appUrl()}`, "– Bitcoin Ekasi");
+    return { text: lines.join("\n"), count: done.length };
+  }
+  const addDaysISO = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+
   function currentText(c, published) {
     if (!c) return ["All weeks done", "p-good"];
     if (c.state === "soon") return [`Week ${c.week_no}: lesson not live yet`, ""];
@@ -154,8 +177,9 @@
     };
     $("#main").innerHTML = `
       <div class="head"><div><h1>Learning</h1><p class="sub">Owners earn ${fmtSats(d.sats_per_week)} sats for each week they read the lesson and pass the quiz in the app, up to ${d.max_weeks} weeks a month.</p></div>
-        <div class="actions"><button class="btn ghost" id="bulkpin" type="button">Make PINs for owners without one</button><a class="btn ghost" href="/learn/" target="_blank" rel="noopener">Open owner app</a></div></div>
+        <div class="actions"><button class="btn" id="waupdate" type="button">WhatsApp group update</button><button class="btn ghost" id="bulkpin" type="button">Make PINs for owners without one</button><a class="btn ghost" href="/learn/" target="_blank" rel="noopener">Open owner app</a></div></div>
       <div id="pinlist"></div>
+      <div id="wacard"></div>
       ${tabBar}
       ${d.published < d.total_weeks ? `<div class="note" style="margin-bottom:16px">${d.published} of ${d.total_weeks} weekly lessons are live. Owners can't go past the last live lesson. <a href="#/learning?t=lessons">Check and publish lessons</a></div>` : ""}
       <div class="stats">
@@ -170,6 +194,32 @@
       <div class="list scroll" id="rows"></div>
       <p class="hint" style="margin-top:12px">"Remind" opens WhatsApp with a ready message to owners who can do a lesson now. Weeks finished after ${fmtDate(P.counts_until)} count for next month's payout.</p>`;
     $("#q").addEventListener("input", e => { query = e.target.value; draw(); });
+    $("#waupdate").addEventListener("click", () => {
+      let last = false;
+      const show = () => {
+        const from = last ? addDaysISO(d.this_week, -7) : d.this_week;
+        const g = groupText(owners, from, last);
+        $("#wacard").innerHTML = `<div class="card" id="wabox"><div class="head" style="margin:0"><div><h2>WhatsApp group update</h2>
+            <p class="sub">Names of owners who finished a lesson and quiz in the app. No sats amounts. Copy it and paste it in the Painted Shacks group, or open WhatsApp and pick the group.</p></div>
+            <div class="actions"><button class="btn ghost small" id="waclose" type="button">Close</button></div></div>
+          <div class="chips" style="margin:12px 0" role="group" aria-label="Which week">
+            <button class="chip" data-wk="0" aria-pressed="${!last}">This week</button><button class="chip" data-wk="1" aria-pressed="${last}">Last week</button></div>
+          <textarea id="watext" rows="${Math.min(22, g.text.split("\n").length + 1)}" style="width:100%;font-family:inherit;font-size:14px" aria-label="Message">${esc(g.text)}</textarea>
+          <div class="actions" style="margin-top:10px"><button class="btn" id="wacopy" type="button">Copy message</button>
+            <a class="btn ghost" id="waopen" href="https://wa.me/?text=${encodeURIComponent(g.text)}" target="_blank" rel="noopener">Open WhatsApp</a></div>
+          <p class="hint" style="margin-top:8px">${g.count} of ${owners.length} active owners. You can change the words before you copy. The isiXhosa wording is a draft for you to check.</p></div>`;
+        $("#watext").addEventListener("input", e => { $("#waopen").href = "https://wa.me/?text=" + encodeURIComponent(e.target.value); });
+        $("#wacopy").addEventListener("click", async () => {
+          const t = $("#watext").value;
+          try { await navigator.clipboard.writeText(t); } catch { $("#watext").select(); document.execCommand("copy"); }
+          toast("Copied. Paste it in the WhatsApp group.");
+        });
+        $("#waclose").addEventListener("click", () => { $("#wacard").innerHTML = ""; });
+        document.querySelectorAll("[data-wk]").forEach(b => b.addEventListener("click", () => { last = b.dataset.wk === "1"; show(); }));
+      };
+      show();
+      $("#wabox").scrollIntoView({ behavior: "smooth" });
+    });
     $("#bulkpin").addEventListener("click", async () => {
       const n = owners.filter(o => !o.has_login && o.shacks.length).length;
       if (!n) return toast("Every owner with a shack already has a PIN. Use \"Make new PIN\" on an owner's page to change one.");

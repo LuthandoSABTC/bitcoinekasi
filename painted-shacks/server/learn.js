@@ -425,6 +425,8 @@ function init(ctx) {
         current: cur ? { week_no: cur.week_no, state: cur.state, opens_on: cur.opens_on, read_done: cur.read_done, attempts: tries.n, best_score: tries.best } : null,
         this_period: { weeks, sats: Math.min(weeks, ps.max_weeks) * ps.sats_per_week },
         learning_paid_sats: paidSats,
+        // Days in the last two weeks this owner passed a lesson (for the WhatsApp group update).
+        recent_done_on: db.prepare("select completed_on from lesson_completions where owner_id = ? and passed = 1 and completed_on >= ? order by completed_on").all(o.id, addDays(weekStart(saToday()), -7)).map(r => r.completed_on),
       };
     });
     return { period: periodInfo(period), total_weeks: s.total_weeks, published, settings: s, sats_per_week: ps.sats_per_week, max_weeks: ps.max_weeks,
