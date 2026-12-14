@@ -33,7 +33,7 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
   }
   const isPaid = u => u && u.payment_status === "paying";
   // The partner's current term (its latest sats payment to its renewal date), how far into it we are, what the family can still
-  // earn in the rest of it, and what the shared Painted Shacks fund paid ALL families since the term began (totals only, already public).
+  // earn in the rest of it. Only about this partner's own family (Luthando, 14 Dec 2026).
   function termOf(payments, today, families) {
     const p = payments.find(x => x.sats > 0 && x.renews_on);
     if (!p) return {};
@@ -41,14 +41,8 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
     const total = Math.max(1, months(p.received_on, p.renews_on)), done = Math.min(total, Math.max(0, months(p.received_on, today)));
     const ps = db.prepare("select sats_per_week, max_weeks, data_bonus_sats from pay_settings where id = 1").get() || {};
     const perMonth = (ps.sats_per_week || 7000) * (ps.max_weeks || 4) + (ps.data_bonus_sats || 0);
-    const start = p.received_on.slice(0, 7);
-    const app = db.prepare("select substr(paid_at,1,7) m, count(*) n, sum(amount_sats) s from payouts where status = 'paid' and paid_at >= ? group by 1").all(p.received_on);
-    const appMonths = new Set(app.map(r => r.m));
-    const past = db.prepare("select period, households, amount_sats from past_payouts where period >= ?").all(start).filter(r => !appMonths.has(r.period));
     return { term: { from: p.received_on, to: p.renews_on, months: total, months_done: done },
-             family_max_rest_sats: (total - done) * perMonth * Math.max(1, families), per_month_sats: perMonth,
-             fund_paid_all_families: { sats: past.reduce((t, r) => t + r.amount_sats, 0) + app.reduce((t, r) => t + r.s, 0),
-                                       payouts: past.reduce((t, r) => t + r.households, 0) + app.reduce((t, r) => t + r.n, 0) } };
+             family_max_rest_sats: (total - done) * perMonth * Math.max(1, families), per_month_sats: perMonth };
   }
   const saDay = iso => (iso ? new Date(Date.parse(iso) + 2 * 3600e3).toISOString().slice(0, 10) : null);
   // The first payday with app payouts (30 Dec 2026), so an empty list can say when the first one comes.
