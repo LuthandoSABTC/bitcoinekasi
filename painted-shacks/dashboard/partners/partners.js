@@ -96,7 +96,7 @@
   function drawSpent() {
     const S = data.spent || {}, P = S.to_family || [], C = S.wall_costs || [];
     $("s-intro").textContent = "You've sent " + n(S.received_sats) + " sats. Here is every payment made to the family on your wall and every cost recorded for it.";
-    // Balance with its context (Luthando, 14 Dec 2026): what share went to the family and the wall, and what the shared fund does with the rest.
+    // Balance with its context (Luthando, 14 Dec 2026): what share went to the family and the wall; the rest goes to the other families (no 'fund' wording, Luthando).
     const B = $("s-balance"), R = S.received_sats || 0;
     B.hidden = !R || !S.term;
     if (R && S.term) {
@@ -108,10 +108,10 @@
         '<table class="money"><tbody>' +
         '<tr><td><span class="dot c1"></span>Paid to the family on your wall</td><td class="r">' + n(fam) + ' sats</td><td class="r muted">' + pc(fam) + "</td></tr>" +
         '<tr><td><span class="dot c2"></span>Costs for your wall</td><td class="r">' + n(wall) + ' sats</td><td class="r muted">' + pc(wall) + "</td></tr>" +
-        '<tr><td><span class="dot c3"></span>In the shared Painted Shacks fund</td><td class="r">' + n(rest) + ' sats</td><td class="r muted">' + pc(rest) + "</td></tr>" +
+        '<tr><td><span class="dot c3"></span>For the other Painted Shacks families</td><td class="r">' + n(rest) + ' sats</td><td class="r muted">' + pc(rest) + "</td></tr>" +
         "</tbody></table>" +
-        '<p class="ctx">Your sats go into one Painted Shacks fund. Besides the family on your wall, it pays the monthly rewards of families whose walls don\'t have a paying partner yet, the monthly inspections, wall upkeep and running the app. ' +
-        (F.payouts ? "Since your payment arrived, the fund has paid " + n(F.sats) + " sats to families across JCC Camp, in " + n(F.payouts) + " monthly payouts. " : "") +
+        '<p class="ctx">Your sats go to the families of Painted Shacks. Besides the family on your wall, they pay the monthly rewards of families whose walls don\'t have a paying partner yet. ' +
+        (F.payouts ? "Since your payment arrived, " + n(F.sats) + " sats have been paid to families across JCC Camp, in " + n(F.payouts) + " monthly payouts. " : "") +
         (S.family_max_rest_sats ? "In the rest of your term, the family on your wall can earn up to " + n(S.family_max_rest_sats) + " more sats (" + n(S.per_month_sats) + " a month)." : "") + "</p>";
     }
     const what = p => p.reason === "weekly_learning"
