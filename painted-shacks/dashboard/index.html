@@ -146,6 +146,15 @@ th{font-weight:600;font-size:12px;color:var(--ink2);text-align:left;padding:8px 
 td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 .r{text-align:right}
 td.in{color:var(--in)}
+.paidtop{background:linear-gradient(135deg,var(--accent-soft),var(--brand-soft));border:2px solid var(--accent);border-radius:16px;padding:20px 18px 18px;margin-bottom:28px}
+.paidtop h2{font-size:30px;color:var(--brand-ink)}
+.paidtop .partners{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:14px}
+.paidtop .partners .card{border:0;border-top:6px solid var(--pc,var(--accent));box-shadow:0 6px 18px rgba(15,28,46,.10);padding:18px 20px}
+.paidtop .partners .card h3{font:400 24px/1.2 var(--serif);margin:4px 0 6px}
+.paidtop .partners .card h3 a{color:var(--pc,var(--accent));text-decoration:none}
+.paidtop .plogo{height:84px;margin-bottom:12px}
+.paidtop .plogo img{max-height:84px;max-width:220px}
+.paidtop .pbadge{display:inline-block;background:var(--pc,var(--accent));color:#fff;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:3px 10px;margin:0 0 6px}
 .partners{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
 .partners .card p{margin:2px 0;font-size:13px;color:var(--ink2)}
 .partners .links{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:13px}
@@ -192,19 +201,26 @@ html.embed .top{display:none}
 
   <div class="stats">
     <div class="card stat"><div class="k">Walls painted</div><div class="v" id="s-walls">–</div><div class="s">Logo walls on family homes</div></div>
-    <div class="card stat"><div class="k" id="s-partners-k">Partners this year</div><div class="v" id="s-partners">–</div><div class="s">Same as "Paid partner" walls below</div></div>
+    <div class="card stat"><div class="k" id="s-partners-k">Partners this year</div><div class="v" id="s-partners">–</div><div class="s">Listed just below</div></div>
     <div class="card stat"><div class="k" id="s-paid-k">Paid to families this year</div><div class="v" id="s-paid">–</div><div class="s">All families together</div></div>
   </div>
 
+  <section id="partners" class="paidtop">
+    <h2>Who are the paid partners</h2>
+    <p class="desc">Each partnership comes with a repainted wall, a video post and a photo post on X and nostr. Each partner sees how many people their posts reached on their own private partner page.</p>
+    <div class="partners" id="p-list"></div>
+    <div class="card" style="margin-top:12px"><h3>For paid partners</h3><p class="desc" style="margin:0">Each paid partner gets a private page with a password, to follow the lessons and cleaning inspections of the family on their own wall, find that family's Lightning address to send them sats, and see how many people their own posts reached.</p></div>
+  </section>
+
   <h3>Inside</h3>
   <nav class="toc" aria-label="Contents">
+    <a href="#partners">Who are the paid partners <span>›</span></a>
     <a href="#walls">How many walls are there? <span>›</span></a>
     <a href="#wallmap">Where are the walls, and how do they look? <span>›</span></a>
     <a href="#agree">What do families agree to? <span id="toc-agree"></span></a>
     <a href="#learning">Are families learning? <span id="toc-learn"></span></a>
     <a href="#clean">Are homes kept clean? <span>›</span></a>
     <a href="#money">Where does the money go? <span id="toc-money"></span></a>
-    <a href="#partners">Who are this year's partners? <span>›</span></a>
     <a href="#photos">Photos <span>›</span></a>
     <a href="#how">How this page stays up to date <span>›</span></a>
   </nav>
@@ -273,12 +289,6 @@ html.embed .top{display:none}
     </div>
   </section>
 
-  <section id="partners">
-    <h2>Who are this year's partners?</h2>
-    <p class="desc">Each partnership comes with a repainted wall, a video post and a photo post on X and nostr. Each partner sees how many people their posts reached on their own private partner page.</p>
-    <div class="partners" id="p-list"></div>
-    <div class="card" style="margin-top:12px"><h3>For paid partners</h3><p class="desc" style="margin:0">Each paid partner gets a private page with a password, to follow each family's lessons and cleaning inspections by shack number, find the Lightning address of the family on their own wall to send them sats, and see how many people their own posts reached.</p></div>
-  </section>
 
   <section id="photos">
     <div class="photohead"><h2>Photos</h2><span class="count" id="photos-count"></span></div>
