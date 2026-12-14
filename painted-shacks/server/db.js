@@ -785,6 +785,25 @@ function open(file) {
         .run(id, rel, fs.statSync(path.join(photoDir, rel)).size, wall.id);
       for (const f of [wall.file, wall.file.replace(/\.jpg$/, ".t.jpg")]) if (f !== rel) try { fs.unlinkSync(path.join(photoDir, f)); } catch {}
     });
+    // 2026-12-14 (Luthando, Jason): the Africa Bitcoin Conference logo is gone from wall 30. Nothing of ABC shows in public:
+    // the wall becomes a blank wall with no logo, its old photo and any uploaded ABC logo picture are deleted, and the
+    // shipped ABC photo is never seeded again.
+    fixOnce("2026-12-14-abc-gone", () => {
+      const abc = db.prepare("select id from sponsors where lower(trim(name)) in ('africa bitcoin conference', 'abc')").all().map(r => r.id);
+      const walls = db.prepare(`select id from shacks where (shack_no = 30 and sponsor_id is null) or sponsor_id in
+          (select id from sponsors where lower(trim(name)) in ('africa bitcoin conference', 'abc'))`).all();
+      for (const w of walls) {
+        db.prepare("update shacks set sponsor_id = null, status = 'free_wall', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') where id = ?").run(w.id);
+        const ph = db.prepare("select file from wall_photos where shack_id = ?").get(w.id);
+        if (ph) { db.prepare("delete from wall_photos where shack_id = ?").run(w.id);
+          for (const f of [ph.file, ph.file.replace(/\.jpg$/, ".t.jpg")]) try { fs.unlinkSync(path.join(photoDir, f)); } catch {} }
+      }
+      for (const id of abc) {
+        const lg = db.prepare("select file from sponsor_logos where sponsor_id = ?").get(id);
+        if (lg) { db.prepare("delete from sponsor_logos where sponsor_id = ?").run(id); try { fs.unlinkSync(path.join(photoDir, lg.file)); } catch {} }
+      }
+      db.prepare("insert or ignore into data_fixes(key) values ('wall-photo:africa-bitcoin-conference')").run();
+    });
   }
   // 2026-12-14 (Luthando): each family's payouts from before the app, from the attendance register tabs May-Nov 2026, so a paid
   // partner sees every payment to the family on its wall. By shack number (one owner per shack). Left out where the register

@@ -209,7 +209,7 @@
     }).join("") || '<p class="empty">Partners show here once their payment is recorded.</p>';
 
     // Wall photos (one per shack), named by the logo only, grouped like the walls card. Drawn by gallery.js.
-    if (window.PSGallery) PSGallery.set((d.wall_photos || []).map(w => ({ id: w.id, src: w.src, thumb: w.thumb, label: w.label,
+    if (window.PSGallery) PSGallery.set((d.wall_photos || []).map(w => ({ id: w.id, src: w.src, thumb: w.thumb, label: w.label, blank: !!w.blank,
       group: w.kind === "previous" ? "other" : kindOf({ name: w.label, kind: w.kind }) })));
 
     wallMap(d.wall_map);
@@ -242,7 +242,7 @@
         const st = ST[w.state] || ST.unchecked, when = w.checked_on ? day(w.checked_on).replace(/ \d{4}$/, "") : "";
         const label = "Wall " + w.no + (w.logo ? ", " + w.logo : "") + ": " + st[0].toLowerCase() + (w.checked_on ? ", checked " + day(w.checked_on) : "");
         const inner = '<span class="no">' + w.no + (w.logo && LOGOS[w.logo] ? '<img src="' + esc(LOGOS[w.logo]) + '" alt="" loading="lazy">' : "") + "</span>" +
-          '<span class="lg">' + esc(w.logo || "Painted wall") + '</span><span class="st">' + esc(st[2]) + (when ? '<span class="d"> · ' + esc(when) + "</span>" : "") + "</span>";
+          '<span class="lg">' + esc(w.logo || "Blank wall") + '</span><span class="st">' + esc(st[2]) + (when ? '<span class="d"> · ' + esc(when) + "</span>" : "") + "</span>";
         const attrs = ' class="wm-w" style="--c:var(' + st[1] + ')" title="' + esc(label) + '"';
         return w.photo ? '<button type="button"' + attrs + ' data-photo="' + esc(w.photo) + '" aria-label="' + esc(label + ". Open photo") + '">' + inner + "</button>"
                        : "<div" + attrs + ' role="img" aria-label="' + esc(label) + '">' + inner + "</div>";

@@ -33,7 +33,7 @@
     const shown = showAll || filter !== "all" ? view : view.slice(0, FIRST);
     $("wallphotos").innerHTML = shown.map((p, k) =>
       '<figure><a href="' + esc(p.src) + '" data-k="' + k + '" aria-label="' + esc(p.label) + ' wall, open large photo">' +
-      '<img src="' + esc(p.thumb || p.src) + '" alt="' + esc(p.label) + ' logo painted on a wall" loading="lazy" decoding="async" width="560" height="420">' +
+      '<img src="' + esc(p.thumb || p.src) + '" alt="' + esc(p.blank ? "A blank wall" : p.label + " logo painted on a wall") + '" loading="lazy" decoding="async" width="560" height="420">' +
       '<figcaption><b>' + esc(p.label) + "</b><span>" + esc(tag(p.group)) + "</span></figcaption></a></figure>").join("");
     const more = view.length - shown.length;
     $("photomore").hidden = more <= 0;

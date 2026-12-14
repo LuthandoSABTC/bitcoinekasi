@@ -259,7 +259,7 @@ function init({ db, pay, learn, send, Bad }) {
       if (!mapGroups.has(name)) mapGroups.set(name, []);
       const l = latestBy.get(s.id), state = wallState(s);
       mapGroups.get(name).push({ no: s.shack_no, logo: s.status === "free_wall" ? null : s.sponsor || null, state,
-        checked_on: l ? l.inspected_on : null, photo: photoBy.get(s.id) || null });
+        checked_on: l ? l.inspected_on : null, photo: photoBy.get(s.id) || (s.status === "free_wall" ? "blank-" + s.shack_no : null) });
     }
     const wallMap = { place: map.place_name,
       sections: [...mapGroups].filter(([, w]) => w.length).sort((a, b) => (a[0] ? 0 : 1) - (b[0] ? 0 : 1))
@@ -325,9 +325,14 @@ function init({ db, pay, learn, send, Bad }) {
       wall_photos: db.prepare("select w.id, w.updated_at, s.shack_no from wall_photos w join shacks s on s.id = w.shack_id where s.status <> 'removed' order by s.shack_no").all()
         .map(w => { const sh = shacks.find(x => x.shack_no === w.shack_no), kind = sh ? wallKind(sh) : "previous";
           return { id: w.id, src: "/api/public/wall-photo/" + w.id + ".jpg", thumb: "/api/public/wall-photo/" + w.id + ".t.jpg",
-                   label: (sh && sh.sponsor) || "Painted wall", kind: kind === "previous" ? "previous" : kind === "paid" ? "paid" : (sponsorWalls.get(sh && sh.sponsor) || {}).kind || kind }; }),
+                   label: (sh && sh.status !== "free_wall" && sh.sponsor) || "Blank wall", kind: kind === "previous" ? "previous" : kind === "paid" ? "paid" : (sponsorWalls.get(sh && sh.sponsor) || {}).kind || kind }; })
+        // A blank wall (logo painted over, e.g. wall 30) with no photo of its own shows a plain placeholder picture.
+        .concat(shacks.filter(s => s.status === "free_wall" && !photoBy.has(s.id)).map(s => ({ id: "blank-" + s.shack_no,
+          src: "/dashboard/blank-wall.jpg", thumb: "/dashboard/blank-wall.t.jpg", label: "Blank wall", kind: "previous", blank: true }))),
       // Logo pictures uploaded in admin, by logo name.
-      logos: Object.fromEntries(db.prepare("select sp.name, l.id, l.type from sponsor_logos l join sponsors sp on sp.id = l.sponsor_id").all()
+      // Only logos still on a wall: a logo that was painted over (e.g. ABC) never shows.
+      logos: Object.fromEntries(db.prepare(`select sp.name, l.id, l.type from sponsor_logos l join sponsors sp on sp.id = l.sponsor_id
+          where exists (select 1 from shacks s where s.sponsor_id = sp.id and s.status not in ('removed', 'free_wall'))`).all()
         .map(r => [r.name, "/api/public/logo/" + r.id + (r.type === "image/png" ? ".png" : ".jpg")])),
       wall_map: wallMap,
       sponsors: [...sponsorWalls.values()].sort((a, b) => b.walls - a.walls || a.name.localeCompare(b.name)),

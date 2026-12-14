@@ -312,6 +312,7 @@ test("sponsor logo picture: admin uploads PNG or JPEG; public pages get it by lo
   const login = await fetch(appUrl + "/api/login", { method: "POST", headers: { "Content-Type": "application/json", "X-PS-Admin": "1" }, body: JSON.stringify({ email: "a@x.co", password: "admin-password-1" }) });
   const cookie = login.headers.get("set-cookie").split(";")[0];
   q("insert into sponsors(id, name) values ('splg','Logo Pic Co')").run();
+  q("insert into shacks(id, shack_no, sponsor_id) values ('shlg', 99, 'splg')").run(); // only logos still on a wall are public
   const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(500, 3)]);
   const put = (body, type, ck = cookie) => fetch(appUrl + "/api/sponsors/splg/logo", { method: "PUT", headers: { "Content-Type": type, "X-PS-Admin": "1", ...(ck ? { Cookie: ck } : {}) }, body });
   assert.equal((await put(png, "image/png", null)).status, 401, "sign-in needed");
@@ -325,4 +326,5 @@ test("sponsor logo picture: admin uploads PNG or JPEG; public pages get it by lo
   d = await (await fetch(appUrl + "/api/public/dashboard")).json();
   assert.equal(d.logos["Logo Pic Co"], undefined);
   assert.equal((await fetch(appUrl + src)).status, 404);
+  q("delete from shacks where id = 'shlg'").run();
 });
