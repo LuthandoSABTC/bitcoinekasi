@@ -187,7 +187,9 @@
       const draft = D.posts.find(x => x.match.test(p.name)), site = safeUrl(p.website) || (draft && safeUrl(draft.site));
       // The video post typed in the admin app; the draft's until then.
       const v = p.video, extra = v ? { video: v.on ? day(v.on) : null, x: safeUrl(v.x), nostr: safeUrl(v.nostr), soon: v.coming_soon && !v.x && !v.nostr, real: true } : draft;
-      let h = '<div class="card" style="--pc:' + PC[i % PC.length] + '">' + (LOGOS[p.name] ? '<div class="plogo"><img src="' + esc(LOGOS[p.name]) + '" alt="' + esc(p.name) + ' logo" loading="lazy"></div>' : "") + "<h3>" + (site ? '<a href="' + esc(site) + '" target="_blank" rel="noopener">' + esc(p.name) + " ↗</a>" : esc(p.name)) + "</h3>" +
+      // 14 Dec 2026 (Luthando, Hermann): the partner's own wall photo, darkened, as the card background.
+      const wp = (d.wall_photos || []).find(w => w.kind === "paid" && w.label === p.name && !w.blank);
+      let h = '<div class="card' + (wp ? " hasphoto" : "") + '" style="--pc:' + PC[i % PC.length] + (wp ? ";--bg:url(&quot;" + esc(wp.thumb || wp.src) + "&quot;)" : "") + '">' + (LOGOS[p.name] ? '<div class="plogo"><img src="' + esc(LOGOS[p.name]) + '" alt="' + esc(p.name) + ' logo" loading="lazy"></div>' : "") + "<h3>" + (site ? '<a href="' + esc(site) + '" target="_blank" rel="noopener">' + esc(p.name) + " ↗</a>" : esc(p.name)) + "</h3>" +
         '<span class="pbadge">Paid partner</span>' +
         "<p>" + plural(p.walls, "wall") + ": shack " + p.shacks.map(x => "#" + x).join(", ") + "</p>" +
         (p.last_paid_on ? "<p>Paid " + esc(day(p.last_paid_on)) + (p.renews_on ? " · renews " + esc(day(p.renews_on)) : "") + "</p>" : "");
