@@ -133,7 +133,8 @@ test("accountability: walls by sponsor status, partners, money in and out, no pr
   assert.ok(!text.includes("Akhona"), "in-kind notes stay private");
   const a = JSON.parse(text).accountability;
   const w = Object.fromEntries(a.walls.map(x => [x.key, x.count]));
-  assert.deepEqual(w, { paid: 2, in_kind: 0, ekasi: 0, renewal: 1, thanks: 0, open: 1 });
+  assert.deepEqual(w, { paid: 2, in_kind: 0, ekasi: 0, renewal: 1, thanks: 0, previous: 1 });
+  assert.ok(!("open_logos" in a) && !text.includes('"open"'), "the public never sees which walls are open");
   assert.equal(a.partners.length, 1);
   assert.deepEqual(a.partners[0].shacks, [7, 9]);
   assert.deepEqual(a.partners[0].posts, ["https://x.com/BitcoinEkasi/status/1"]);

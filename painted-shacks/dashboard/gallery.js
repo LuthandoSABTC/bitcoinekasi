@@ -5,7 +5,7 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const GROUPS = [["paid", "Paid partners", "Paid partner"], ["thanks", "Thank-you walls", "Thank-you wall"], ["ekasi", "Bitcoin Ekasi", "Bitcoin Ekasi"],
-    ["other", "Other logos", "Proud to show"], ["open", "Open walls", "Open for a new partner"]];
+    ["other", "Previously painted logos", "Previously painted"]];
   const tag = g => (GROUPS.find(x => x[0] === g) || GROUPS[3])[2];
   const FIRST = 12; // photos shown before "Show all"
   let all = [], filter = "all", showAll = false, sig = "", view = [], at = -1, lastFocus = null;

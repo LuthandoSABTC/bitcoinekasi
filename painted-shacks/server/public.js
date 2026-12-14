@@ -159,10 +159,13 @@ function init({ db, pay, learn, send, Bad }) {
       { key: "ekasi", group: "support", label: "Bitcoin Ekasi wall", desc: "Bitcoin Ekasi's own logo, and graffiti we paid an artist to paint." },
       { key: "renewal", group: "not", label: "Up for renewal", desc: "A partner in an earlier year, not renewed yet." },
       { key: "thanks", group: "not", label: "Thank-you and other logos", desc: "Thank-you walls and Bitcoin projects and communities we are proud to show on family homes." },
-      { key: "open", group: "not", label: "Open for a new partner", desc: "Will be repainted for the next partner." },
+      // 14 Dec 2026 (Luthando, Hermann): open walls are never shown as open in public. A wall that still shows a logo
+      // counts with that logo; a blank one counts here, in "Previously painted logos" on the report.
+      { key: "previous", group: "not", label: "Previously painted logos", desc: "Logos painted on family homes before." },
     ];
     const wallKind = s => {
-      if (s.status === "free_wall" || s.status === "to_replace" || !s.sponsor_id) return "open";
+      if (!s.sponsor_id || !s.sponsor || s.status === "free_wall") return "previous";
+      if (s.status === "to_replace") return "thanks";
       if (s.sponsor_kind === "bitcoin_ekasi") return "ekasi";
       return { paying: "paid", ongoing_in_kind: "in_kind", lapsed: "renewal" }[s.sponsor_status] || "thanks";
     };
@@ -170,7 +173,7 @@ function init({ db, pay, learn, send, Bad }) {
     const sponsorWalls = new Map();
     for (const s of shacks) {
       const kind = wallKind(s);
-      if (kind === "open" || !s.sponsor) continue;
+      if (kind === "previous" || !s.sponsor) continue;
       const e = sponsorWalls.get(s.sponsor) || { name: s.sponsor, website: webLink(s.website), walls: 0, kind };
       e.walls++; sponsorWalls.set(s.sponsor, e);
     }
@@ -246,7 +249,6 @@ function init({ db, pay, learn, send, Bad }) {
       return m ? m.name : area.trim();
     };
     const wallState = s => {
-      if (s.status === "free_wall" || s.status === "to_replace" || !s.sponsor_id) return "open";
       const l = latestBy.get(s.id);
       if (s.status === "needs_repaint" || (l && l.result === "repaint")) return "repaint";
       return l ? l.result : "unchecked";        // good | touch_up | unchecked
@@ -256,20 +258,18 @@ function init({ db, pay, learn, send, Bad }) {
       const name = secOf(s.area) || "";
       if (!mapGroups.has(name)) mapGroups.set(name, []);
       const l = latestBy.get(s.id), state = wallState(s);
-      mapGroups.get(name).push({ no: s.shack_no, logo: state === "open" && s.status === "free_wall" ? null : s.sponsor || null, state,
+      mapGroups.get(name).push({ no: s.shack_no, logo: s.status === "free_wall" ? null : s.sponsor || null, state,
         checked_on: l ? l.inspected_on : null, photo: photoBy.get(s.id) || null });
     }
     const wallMap = { place: map.place_name,
       sections: [...mapGroups].filter(([, w]) => w.length).sort((a, b) => (a[0] ? 0 : 1) - (b[0] ? 0 : 1))
         .map(([name, walls], i) => { const m = map.sections.find(x => x.name === name);
           return { name: name || null, walls, lat: m ? m.lat : null, lng: m ? m.lng : null }; }),
-      counts: Object.fromEntries(["good", "touch_up", "repaint", "unchecked", "open"].map(k => [k, shacks.filter(s => wallState(s) === k).length])) };
+      counts: Object.fromEntries(["good", "touch_up", "repaint", "unchecked"].map(k => [k, shacks.filter(s => wallState(s) === k).length])) };
 
     const accountability = {
       year,
       walls: WALL_KINDS.map(k => ({ ...k, count: wallCount.get(k.key) || 0 })),
-      // Logos still painted on walls that are open for a new partner (status "To replace"), e.g. Voltage.
-      open_logos: [...new Set(shacks.filter(s => s.status === "to_replace" && s.sponsor).map(s => s.sponsor))].sort(),
       partners,
       money: { received_sats: inYear.reduce((a, r) => a + r.amount_sats, 0),
                paid_to_families_sats: outMonths.reduce((a, m) => a + m.sats, 0) + past.reduce((a, p) => a + p.amount_sats, 0), fees_sats: outMonths.reduce((a, m) => a + m.fees, 0), ledger },
@@ -323,9 +323,9 @@ function init({ db, pay, learn, send, Bad }) {
                  sponsors: new Set(funding.map(r => r.sponsor)).size },
       // Public wall photos chosen in admin: labelled by the logo on the wall only.
       wall_photos: db.prepare("select w.id, w.updated_at, s.shack_no from wall_photos w join shacks s on s.id = w.shack_id where s.status <> 'removed' order by s.shack_no").all()
-        .map(w => { const sh = shacks.find(x => x.shack_no === w.shack_no), kind = sh ? wallKind(sh) : "thanks";
+        .map(w => { const sh = shacks.find(x => x.shack_no === w.shack_no), kind = sh ? wallKind(sh) : "previous";
           return { id: w.id, src: "/api/public/wall-photo/" + w.id + ".jpg", thumb: "/api/public/wall-photo/" + w.id + ".t.jpg",
-                   label: (sh && sh.sponsor) || "Painted wall", kind: kind === "open" ? "open" : kind === "paid" ? "paid" : (sponsorWalls.get(sh && sh.sponsor) || {}).kind || kind }; }),
+                   label: (sh && sh.sponsor) || "Painted wall", kind: kind === "previous" ? "previous" : kind === "paid" ? "paid" : (sponsorWalls.get(sh && sh.sponsor) || {}).kind || kind }; }),
       // Logo pictures uploaded in admin, by logo name.
       logos: Object.fromEntries(db.prepare("select sp.name, l.id, l.type from sponsor_logos l join sponsors sp on sp.id = l.sponsor_id").all()
         .map(r => [r.name, "/api/public/logo/" + r.id + (r.type === "image/png" ? ".png" : ".jpg")])),

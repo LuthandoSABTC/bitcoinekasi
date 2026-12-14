@@ -82,18 +82,17 @@
     const GROUPS = [["paid", "Paid partners", "They pay in sats for their logo. This money pays the families."],
       ["thanks", "Thank-you walls", "Painted by the team to thank a project."],
       ["ekasi", "Bitcoin Ekasi", "Our own logo, and graffiti we paid an artist to paint."],
-      ["other", "Other logos on the walls", "Bitcoin projects and communities we are proud to show on family homes."]];
+      ["other", "Previously painted logos", "Bitcoin projects and communities painted on family homes before, which we are proud to show."]];
     const sp = d.sponsors || [];
     const base = GROUPS.map(([key, label, desc]) => { const list = sp.filter(s => kindOf(s) === key);
       return { key, label, desc, list, count: list.reduce((t, s) => t + s.walls, 0) }; });
-    const open = (a.walls.find(w => w.key === "open") || {}).count || 0;
-    const openLogos = (a.open_logos || []).map(name => ({ name, walls: 1 }));
-    if (open) base.push({ key: "open", label: "Open for a new partner", list: openLogos, count: open,
-      desc: openLogos.length ? "Will be repainted for the next partner. Still showing the logo below until then." : "Will be repainted for the next partner." });
-    // Walls in "Payment pending" or "Under review" are already counted in a group above (usually "Other logos").
+    // 14 Dec 2026 (Luthando, Hermann): no "Open for a new partner" group. Walls with no logo are counted in "Previously painted logos".
+    const blank = (a.walls.find(w => w.key === "previous") || {}).count || 0;
+    base.find(x => x.key === "other").count += blank;
+    // Walls in "Payment pending" or "Under review" are already counted in a group above (usually "Previously painted logos").
     // Take them out of those groups so all the rows add up to the real number of walls.
     let move = extra.reduce((t, w) => t + w.count, 0);
-    for (const key of ["other", "thanks", "open"]) {
+    for (const key of ["other", "thanks"]) {
       const w = base.find(x => x.key === key); if (!w || !move) continue;
       const take = Math.min(w.count, move); w.count -= take; move -= take;
     }
@@ -209,7 +208,7 @@
 
     // Wall photos (one per shack), named by the logo only, grouped like the walls card. Drawn by gallery.js.
     if (window.PSGallery) PSGallery.set((d.wall_photos || []).map(w => ({ id: w.id, src: w.src, thumb: w.thumb, label: w.label,
-      group: w.kind === "open" ? "open" : kindOf({ name: w.label, kind: w.kind }) })));
+      group: w.kind === "previous" ? "other" : kindOf({ name: w.label, kind: w.kind }) })));
 
     wallMap(d.wall_map);
 
@@ -222,7 +221,7 @@
 
   // Every wall by section, coloured by its latest condition (wall_map from the server: number, logo, condition, photo only).
   const ST = { good: ["Good condition", "--st-good", "Good"], touch_up: ["Needs a touch-up", "--st-touch", "Touch-up"], repaint: ["Needs a repaint", "--st-repaint", "Repaint"],
-               unchecked: ["Not checked yet", "--st-none", "Not checked"], open: ["Open for a new partner", "--brand", "Open wall"] };
+               unchecked: ["Not checked yet", "--st-none", "Not checked"] };
   const LETTERS = "ABCDEFGH";
   function wallMap(m) {
     if (!m || !m.sections || !m.sections.length) return;
@@ -230,7 +229,7 @@
     $("wm-desc").textContent = "All " + n(total) + " walls in " + (m.place || "JCC Camp").split(",")[0] + " by section, with each wall's condition from the team's last inspection." +
       (m.sections.some(s => s.walls.some(w => w.photo)) ? " Tap a wall to see its photo." : "");
     $("wm-legend").innerHTML = Object.keys(ST).filter(k => m.counts[k] || k === "good").map(k =>
-      '<li><span class="wm-dot' + (k === "open" ? " open" : "") + '" style="--c:var(' + ST[k][1] + ')"></span>' + ST[k][0] + " <b>" + n(m.counts[k]) + "</b></li>").join("");
+      '<li><span class="wm-dot" style="--c:var(' + ST[k][1] + ')"></span>' + ST[k][0] + " <b>" + n(m.counts[k]) + "</b></li>").join("");
     const gmaps = (lat, lng) => "https://www.google.com/maps/@?api=1&map_action=map&center=" + lat + "," + lng + "&zoom=18&basemap=satellite";
     let li = 0;
     $("wm-secs").innerHTML = m.sections.map(s => {
@@ -238,11 +237,11 @@
       const head = '<h3>' + (let_ ? '<span class="let">' + let_ + "</span>" : "") + esc(s.name || "Not in a section yet") + " <small>" + plural(s.walls.length, "wall") + "</small>" +
         (s.lat != null ? '<a href="' + esc(gmaps(s.lat, s.lng)) + '" target="_blank" rel="noopener">Google Maps ↗</a>' : "") + "</h3>";
       const tiles = s.walls.map(w => {
-        const st = ST[w.state] || ST.unchecked, when = w.checked_on && w.state !== "open" ? day(w.checked_on).replace(/ \d{4}$/, "") : "";
-        const label = "Wall " + w.no + (w.logo ? ", " + w.logo : "") + ": " + st[0].toLowerCase() + (w.checked_on && w.state !== "open" ? ", checked " + day(w.checked_on) : "");
+        const st = ST[w.state] || ST.unchecked, when = w.checked_on ? day(w.checked_on).replace(/ \d{4}$/, "") : "";
+        const label = "Wall " + w.no + (w.logo ? ", " + w.logo : "") + ": " + st[0].toLowerCase() + (w.checked_on ? ", checked " + day(w.checked_on) : "");
         const inner = '<span class="no">' + w.no + (w.logo && LOGOS[w.logo] ? '<img src="' + esc(LOGOS[w.logo]) + '" alt="" loading="lazy">' : "") + "</span>" +
-          '<span class="lg">' + esc(w.logo || "Open wall") + '</span><span class="st">' + esc(st[2]) + (when ? '<span class="d"> · ' + esc(when) + "</span>" : "") + "</span>";
-        const attrs = ' class="wm-w' + (w.state === "open" ? " open" : "") + '" style="--c:var(' + st[1] + ')" title="' + esc(label) + '"';
+          '<span class="lg">' + esc(w.logo || "Painted wall") + '</span><span class="st">' + esc(st[2]) + (when ? '<span class="d"> · ' + esc(when) + "</span>" : "") + "</span>";
+        const attrs = ' class="wm-w" style="--c:var(' + st[1] + ')" title="' + esc(label) + '"';
         return w.photo ? '<button type="button"' + attrs + ' data-photo="' + esc(w.photo) + '" aria-label="' + esc(label + ". Open photo") + '">' + inner + "</button>"
                        : "<div" + attrs + ' role="img" aria-label="' + esc(label) + '">' + inner + "</div>";
       }).join("");
