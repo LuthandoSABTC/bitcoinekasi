@@ -384,3 +384,37 @@ test("the sign-in list shows every shack; one without a PIN is marked", async ()
   assert.ok(list.some(s => s.no === 12 && s.ready === undefined), "shacks with a PIN are ready");
   q("delete from shacks where id = 'shk00077'").run();
 });
+
+test("Week 3 opens on Monday 14 Dec (SA time) for an owner who did Week 1 and Week 2 in the first two weeks", async () => {
+  const saved = q("select * from lesson_completions where owner_id = ?").all(owner2);
+  const settingsBefore = q("select start_date, one_per_week, total_weeks from learn_settings").get();
+  const madeLessons = [];
+  for (const w of [1, 2, 3]) {
+    const l = q("select id, status from lessons where week_no = ?").get(w);
+    if (!l) { q("insert into lessons(id, week_no, title, body, status) values (?, ?, ?, ?, 'published')").run(`tst-wk${w}`, w, `Week ${w}`, "x".repeat(50)); madeLessons.push(`tst-wk${w}`); }
+    else if (l.status !== "published") { q("update lessons set status = 'published' where id = ?").run(l.id); madeLessons.push([l.id, l.status]); }
+  }
+  q("update learn_settings set start_date = '2026-12-01', one_per_week = 1, total_weeks = max(total_weeks, 3)").run();
+  q("delete from lesson_completions where owner_id = ?").run(owner2);
+  const done = (w, day) => q("insert into lesson_completions(owner_id, week_no, completed_on, completed_at, pay_period, score, total) values (?,?,?,?,?,8,8)").run(owner2, w, day, day + "T10:00:00Z", "2026-12");
+  const realNow = Date.now;
+  const at = iso => { Date.now = () => Date.parse(iso); };
+  const wk3 = async () => (await api("owner2", "GET", "/api/learn/me")).data.weeks.find(w => w.week_no === 3);
+  try {
+    done(1, "2026-12-01");   // Tuesday, the start day
+    done(2, "2026-12-13");   // Sunday, last day of week 2
+    at("2026-12-13T21:59:00Z"); assert.equal((await wk3()).state, "wait", "Sunday 23:59 SA time: still waiting");
+    assert.equal((await wk3()).opens_on, "2026-12-14");
+    at("2026-12-13T22:00:00Z"); assert.equal((await wk3()).state, "ready", "Monday 00:00 SA time: open");
+    at("2026-12-14T17:40:00Z"); assert.equal((await wk3()).state, "ready", "Monday evening: open");
+    // Finished Week 2 on the Monday itself: Week 3 waits for the next Monday.
+    q("update lesson_completions set completed_on = '2026-12-14' where owner_id = ? and week_no = 2").run(owner2);
+    const w = await wk3(); assert.equal(w.state, "wait"); assert.equal(w.opens_on, "2026-12-21");
+  } finally {
+    Date.now = realNow;
+    q("delete from lesson_completions where owner_id = ?").run(owner2);
+    for (const c of saved) q(`insert into lesson_completions(${Object.keys(c).join(",")}) values (${Object.keys(c).map(() => "?").join(",")})`).run(...Object.values(c));
+    q("update learn_settings set start_date = ?, one_per_week = ?, total_weeks = ?").run(settingsBefore.start_date, settingsBefore.one_per_week, settingsBefore.total_weeks);
+    for (const m of madeLessons) Array.isArray(m) ? q("update lessons set status = ? where id = ?").run(m[1], m[0]) : q("delete from lessons where id = ?").run(m);
+  }
+});
