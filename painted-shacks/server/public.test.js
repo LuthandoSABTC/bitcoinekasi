@@ -230,6 +230,11 @@ test("partner view: one private link and password per paid sponsor; families by 
   assert.ok(d.families.every(f => f.your_wall || f.lightning_address === null), "never other families' addresses");
   assert.ok(d.families.every(f => f.lightning_address !== "sipho@private.example"), "unless an admin turned it off");
   // Where the sats went (Hermann, 11 Dec 2026): only this partner's family's paid payouts and costs tagged to its own walls.
+  q("insert into family_past_payouts(id, owner_id, period, paid_on, amount_sats, weeks) values ('fp1','o1','2026-09','2026-09-24',28000,4), ('fp2','o1','2026-10','2026-10-29',21000,3), ('fp3','o2','2026-09','2026-09-24',28000,4)").run();
+  const dp = await (await call("GET", "/api/partner/progress", undefined, pc)).json();
+  assert.deepEqual(dp.spent.to_family.map(p => [p.period, p.reason, p.sats]), [["2026-10", "weekly_learning", 28000], ["2026-09", "before_app", 28000]],
+    "payouts from before the app are added, a month the app paid is not counted twice, never other families'");
+  q("delete from family_past_payouts").run();
   assert.equal(d.spent.to_family_sats, 28000, "the payout to the family on its own wall, never other families'");
   assert.deepEqual(d.spent.to_family.map(p => p.sats), [28000]);
   assert.equal(d.spent.received_sats, 3095490);

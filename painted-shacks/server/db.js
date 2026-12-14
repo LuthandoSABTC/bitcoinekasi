@@ -786,6 +786,33 @@ function open(file) {
       for (const f of [wall.file, wall.file.replace(/\.jpg$/, ".t.jpg")]) if (f !== rel) try { fs.unlinkSync(path.join(photoDir, f)); } catch {}
     });
   }
+  // 2026-12-14 (Luthando): each family's payouts from before the app, from the attendance register tabs May-Nov 2026, so a paid
+  // partner sees every payment to the family on its wall. By shack number (one owner per shack). Left out where the register
+  // can't say which shack: the three Bitcoin Ekasi walls, Money Badger (two names) and Bitcoin Only / AirBTC (two names).
+  // Waits until the walls have owners, so an empty install doesn't skip it.
+  if (db.prepare("select count(*) n from shacks where owner_id is not null").get().n) fixOnce("2026-12-14-family-past-payouts", () => {
+    const R = { "2026-05": [[30, "05-05"], [33, "05-05"], [27, "05-05"], [13, "05-05"], [38, "05-08"], [19, "05-08"], [18, "05-08"]],
+                "2026-06": [[30, "06-30"], [33, "06-30"], [27, "06-30"], [37, "06-30"], [38, "06-30"], [19, "06-30"], [18, "06-30"], [26, "06-30"]],
+                "2026-07": [[33, "07-30"], [27, "07-30"], [37, "07-29"], [1, "07-04"], [38, "07-30"], [12, "07-20"]],
+                "2026-08": [[30, "08-27"], [33, "08-27"], [27, "08-27"], [1, "08-05"], [38, "08-05"]],
+                "2026-09": [[30, "09-24"], [33, "09-24"], [9, "09-24"], [39, "09-01"], [26, "09-04"]],
+                "2026-10": [[30, "10-22"], [33, "10-22"], [27, "10-27"], [9, "10-29"], [1, "10-09"], [39, "10-26"], [26, "10-22"]],
+                "2026-11": [[40, "11-27"], [30, "11-25"], [33, "11-25"], [9, "11-26"], [1, "11-17"], [35, "11-25"]] };
+    const ownerOf = db.prepare("select owner_id from shacks where shack_no = ? and status <> 'removed' and owner_id is not null");
+    const ins = db.prepare("insert or ignore into family_past_payouts(id, owner_id, period, paid_on, amount_sats, weeks) values (?,?,?,?,28000,4)");
+    for (const [period, rows] of Object.entries(R)) for (const [no, md] of rows) {
+      const o = ownerOf.get(no);
+      if (o) ins.run(require("node:crypto").randomUUID(), o.owner_id, period, "2026-" + md);
+    }
+  });
+  // 2026-12-14 (Luthando): painting the Aqua & JAN3 wall (shack 1) cost 121,292 sats. Dated the day Aqua paid; change it in admin.
+  const aquaWall = db.prepare("select s.id from shacks s join sponsors sp on sp.id = s.sponsor_id where s.shack_no = 1 and lower(sp.name) like 'aqua%'").get();
+  if (aquaWall) fixOnce("2026-12-14-aqua-wall-cost", () => {
+    const s = aquaWall;
+    if (!db.prepare("select 1 from report_entries where shack_id = ? and amount_sats = 121292").get(s.id))
+      db.prepare("insert into report_entries(id, entry_date, direction, category, what, amount_sats, shack_id) values (?, '2026-06-14', 'out', 'paint', 'Painting the Aqua & JAN3 wall (shack 1)', 121292, ?)")
+        .run(require("node:crypto").randomUUID(), s.id);
+  });
   return db;
 }
 
