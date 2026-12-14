@@ -74,21 +74,29 @@ function init(ctx) {
   /* ---------------------------------------------------------------- cleaning rule
      Learning sats are paid only when the owner finished lessons AND their shack passed a cleaning check:
      the newest inspection of each of their shacks in the window before pay day must say "clean".
+     From 15 Dec 2026 that inspection must also have its video on the server (Luthando 2026-12-14): a video still
+     uploading from the inspector's phone, or missing, means wait. Older photo inspections count as before.
      An admin can still pay a line anyway, with a written reason (kept on the payment and in the audit log). */
   const CLEAN_WORD = { yes: "Clean", partly: "Needs tidying", no: "Dirty" };
+  const VIDEO_FROM = "2026-12-15";   // inspections saved from this day (UTC) need a video
   function cleanStatus(ownerId, period) {
     const s = settings();
     const to = payDay(period), from = addDays(to, -s.clean_window_days);
     const shacks = db.prepare("select id, shack_no from shacks where owner_id = ? and status <> 'removed' order by shack_no").all(ownerId).map(sh => {
-      const i = db.prepare(`select id, inspected_on, clean from inspections where shack_id = ? and inspected_on between ? and ?
+      const i = db.prepare(`select id, inspected_on, clean, video_count, created_at,
+                              (select count(*) from inspection_videos v where v.inspection_id = inspections.id) as videos_received
+                            from inspections where shack_id = ? and inspected_on between ? and ?
                             order by inspected_on desc, created_at desc limit 1`).get(sh.id, from, to);
-      return { shack_id: sh.id, shack_no: sh.shack_no, inspection_id: i?.id || null, inspected_on: i?.inspected_on || null, clean: i?.clean || null };
+      return { shack_id: sh.id, shack_no: sh.shack_no, inspection_id: i?.id || null, inspected_on: i?.inspected_on || null, clean: i?.clean || null,
+               video: !i ? null : i.videos_received ? "received" : i.video_count ? "uploading" : i.created_at >= VIDEO_FROM ? "missing" : "not_needed" };
     });
-    const bad = shacks.find(x => x.clean !== "yes");
+    const bad = shacks.find(x => x.clean !== "yes" || x.video === "uploading" || x.video === "missing");
     const why = !shacks.length ? "No shack linked to this owner"
       : !bad ? null
       : !bad.inspected_on ? `Shack ${bad.shack_no} has no inspection since ${from}`
       : !bad.clean ? `Shack ${bad.shack_no}'s last inspection (${bad.inspected_on}) had no cleaning check`
+      : bad.clean === "yes" && bad.video === "uploading" ? `Shack ${bad.shack_no}'s inspection video (${bad.inspected_on}) is still uploading from the inspector's phone`
+      : bad.clean === "yes" ? `Shack ${bad.shack_no}'s inspection (${bad.inspected_on}) has no video`
       : `Shack ${bad.shack_no} was ${CLEAN_WORD[bad.clean].toLowerCase()} on ${bad.inspected_on}`;
     return { required: !!s.require_clean, ok: !why, why, from, to, shacks };
   }
