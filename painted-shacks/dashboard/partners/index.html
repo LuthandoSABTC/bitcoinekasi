@@ -91,6 +91,14 @@ details[open]>summary{margin-bottom:8px}
 .money td.r,.money th.r{white-space:nowrap}
 .money tfoot td{font-weight:600;border-bottom:0}
 .spent-h{margin:16px 0 4px;font-size:15px}
+#s-balance{margin:14px 0 6px}
+.term{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;font-weight:600}
+.tbar{height:6px;border-radius:99px;background:var(--barbg);overflow:hidden;margin:6px 0 14px}.tbar i{display:block;height:100%;background:var(--ink2)}
+.split{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--barbg);margin:0 0 8px}.split i{display:block;height:100%;min-width:0}
+.split .c1,.dot.c1{background:var(--good)}.split .c2,.dot.c2{background:var(--accent)}.split .c3,.dot.c3{background:var(--bar)}
+.split .c1:not([style*="width:0%"]){min-width:4px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:baseline}
+.ctx{margin:10px 0 0;padding:10px 14px;border-left:3px solid var(--brand);background:var(--brand-soft);border-radius:0 8px 8px 0;font-size:14px}
 </style>
 </head>
 <body>
@@ -126,6 +134,7 @@ details[open]>summary{margin-bottom:8px}
     <div class="card" id="spent" style="margin-top:14px">
       <h2>Where your sats went</h2>
       <p class="muted" style="margin:0" id="s-intro"></p>
+      <div id="s-balance" hidden></div>
       <h3 class="spent-h">Paid to the family</h3><div id="s-family"></div>
       <h3 class="spent-h">Costs for your wall</h3><div id="s-costs"></div>
     </div>

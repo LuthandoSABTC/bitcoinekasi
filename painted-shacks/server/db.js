@@ -476,6 +476,17 @@ function open(file) {
   if (db.prepare("select 1 from sqlite_master where type = 'table' and name = 'report_entries'").get() &&
       !db.prepare("select 1 from pragma_table_info('report_entries') where name = 'shack_id'").get())
     db.exec("alter table report_entries add column shack_id text references shacks(id) on delete set null");
+  // 2026-12-14 (Luthando): each family's own payouts from before the app (attendance register), so a paid partner sees every
+  // payment to the family on its wall, not only the ones sent from the app. Typed or imported by an admin.
+  db.exec(`create table if not exists family_past_payouts (
+    id          text primary key,
+    owner_id    text not null references owners(id) on delete cascade,
+    period      text not null check (period glob '[0-9][0-9][0-9][0-9]-[0-1][0-9]'),
+    paid_on     text not null,
+    amount_sats integer not null check (amount_sats >= 0),
+    weeks       integer,
+    created_at  text not null default (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    unique (owner_id, period))`);
   // 2026-11-27: monthly payouts to families made before the payout screen existed (from the attendance register sheet,
   // one tab per month). Totals only, never per family. Shown on the public report next to payouts sent from the app.
   if (!db.prepare("select 1 from sqlite_master where type = 'table' and name = 'past_payouts'").get()) {

@@ -32,6 +32,24 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
         where x.token_hash = ? and x.expires_at > ?`).get(sha256(tok), Date.now()) || null;
   }
   const isPaid = u => u && u.payment_status === "paying";
+  // The partner's current term (its latest sats payment to its renewal date), how far into it we are, what the family can still
+  // earn in the rest of it, and what the shared Painted Shacks fund paid ALL families since the term began (totals only, already public).
+  function termOf(payments, today, families) {
+    const p = payments.find(x => x.sats > 0 && x.renews_on);
+    if (!p) return {};
+    const months = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7)) - (b.slice(8) < a.slice(8) ? 1 : 0);
+    const total = Math.max(1, months(p.received_on, p.renews_on)), done = Math.min(total, Math.max(0, months(p.received_on, today)));
+    const ps = db.prepare("select sats_per_week, max_weeks, data_bonus_sats from pay_settings where id = 1").get() || {};
+    const perMonth = (ps.sats_per_week || 7000) * (ps.max_weeks || 4) + (ps.data_bonus_sats || 0);
+    const start = p.received_on.slice(0, 7);
+    const app = db.prepare("select substr(paid_at,1,7) m, count(*) n, sum(amount_sats) s from payouts where status = 'paid' and paid_at >= ? group by 1").all(p.received_on);
+    const appMonths = new Set(app.map(r => r.m));
+    const past = db.prepare("select period, households, amount_sats from past_payouts where period >= ?").all(start).filter(r => !appMonths.has(r.period));
+    return { term: { from: p.received_on, to: p.renews_on, months: total, months_done: done },
+             family_max_rest_sats: (total - done) * perMonth * Math.max(1, families), per_month_sats: perMonth,
+             fund_paid_all_families: { sats: past.reduce((t, r) => t + r.amount_sats, 0) + app.reduce((t, r) => t + r.s, 0),
+                                       payouts: past.reduce((t, r) => t + r.households, 0) + app.reduce((t, r) => t + r.n, 0) } };
+  }
   const saDay = iso => (iso ? new Date(Date.parse(iso) + 2 * 3600e3).toISOString().slice(0, 10) : null);
   // The first payday with app payouts (30 Dec 2026), so an empty list can say when the first one comes.
   const firstPayday = () => { try { return db.prepare("select min(pay_date) d from paydays where pay_date >= date('now')").get()?.d || null; } catch { return null; } };
@@ -113,6 +131,14 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
     const paidOut = ownOwners.length ? db.prepare(`select p.paid_at, p.period, p.reason, p.weeks_earned, p.data_bonus_sats, p.amount_sats from payouts p
         where p.status = 'paid' and p.owner_id in (${inList(ownOwners)}) order by p.paid_at desc`).all(...ownOwners)
       .map(p => ({ paid_on: saDay(p.paid_at), period: p.period, reason: p.reason, weeks: p.weeks_earned, data_bonus_sats: p.data_bonus_sats || 0, sats: p.amount_sats })) : [];
+    // Payouts from before the app (attendance register), skipping a month the app itself paid.
+    if (ownOwners.length) {
+      const appMonths = new Set(paidOut.filter(p => p.reason === "weekly_learning").map(p => p.period));
+      paidOut.push(...db.prepare(`select paid_on, period, amount_sats, weeks from family_past_payouts where owner_id in (${inList(ownOwners)})`).all(...ownOwners)
+        .filter(p => !appMonths.has(p.period))
+        .map(p => ({ paid_on: p.paid_on, period: p.period, reason: "before_app", weeks: p.weeks ?? Math.round(p.amount_sats / 7000), data_bonus_sats: 0, sats: p.amount_sats })));
+      paidOut.sort((a, b) => b.paid_on.localeCompare(a.paid_on));
+    }
     const hasWallCol = !!db.prepare("select 1 from pragma_table_info('report_entries') where name = 'shack_id'").get();
     const wallCosts = hasWallCol && ownWalls.length ? db.prepare(`select e.entry_date, e.category, e.what, e.amount_sats, e.proof_url, s.shack_no from report_entries e
         join shacks s on s.id = e.shack_id where e.direction = 'out' and e.shack_id in (${inList(ownWalls)}) order by e.entry_date desc`).all(...ownWalls)
@@ -126,7 +152,7 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
       sponsor: u.sponsor, link: u.slug, reach, payments, today, total_weeks: ls.total_weeks || 20, start_date: ls.start_date || null, families: rows,
       walls, wall_photo: photo ? { src: "/api/public/wall-photo/" + photo.id + ".jpg", shack_no: photo.shack_no } : null,
       spent: { to_family: paidOut, to_family_sats: paidOut.reduce((t, p) => t + p.sats, 0), wall_costs: wallCosts, wall_costs_sats: wallCosts.reduce((t, e) => t + e.sats, 0),
-               received_sats: payments.reduce((t, p) => t + (p.sats || 0), 0), first_app_payday: firstPayday() },
+               received_sats: payments.reduce((t, p) => t + (p.sats || 0), 0), first_app_payday: firstPayday(), ...termOf(payments, today, ownOwners.length) },
       totals: { families: rows.length, lessons: rows.reduce((t, r) => t + r.lessons_done, 0), inspections: rows.reduce((t, r) => t + r.inspections, 0),
                 passed: rows.reduce((t, r) => t + r.inspections_passed, 0), latest_good: rows.filter(r => r.latest_inspection === "yes").length },
     };

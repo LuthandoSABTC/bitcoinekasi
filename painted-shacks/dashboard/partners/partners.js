@@ -96,15 +96,34 @@
   function drawSpent() {
     const S = data.spent || {}, P = S.to_family || [], C = S.wall_costs || [];
     $("s-intro").textContent = "You've sent " + n(S.received_sats) + " sats. Here is every payment made to the family on your wall and every cost recorded for it.";
+    // Balance with its context (Luthando, 14 Dec 2026): what share went to the family and the wall, and what the shared fund does with the rest.
+    const B = $("s-balance"), R = S.received_sats || 0;
+    B.hidden = !R || !S.term;
+    if (R && S.term) {
+      const fam = S.to_family_sats || 0, wall = S.wall_costs_sats || 0, rest = Math.max(0, R - fam - wall), pc = x => (Math.round(x / R * 1000) / 10) + "%";
+      const T = S.term, F = S.fund_paid_all_families || {};
+      B.innerHTML = '<div class="term"><span>Month ' + Math.max(1, T.months_done) + " of " + T.months + " of your term</span><span class=\"muted\">" + esc(day(T.from)) + " to " + esc(day(T.to)) + '</span></div>' +
+        '<div class="tbar"><i style="width:' + Math.round(T.months_done / T.months * 100) + '%"></i></div>' +
+        '<div class="split" role="img" aria-label="How your sats are used so far"><i class="c1" style="width:' + (fam / R * 100) + '%"></i><i class="c2" style="width:' + (wall / R * 100) + '%"></i><i class="c3" style="width:' + (rest / R * 100) + '%"></i></div>' +
+        '<table class="money"><tbody>' +
+        '<tr><td><span class="dot c1"></span>Paid to the family on your wall</td><td class="r">' + n(fam) + ' sats</td><td class="r muted">' + pc(fam) + "</td></tr>" +
+        '<tr><td><span class="dot c2"></span>Costs for your wall</td><td class="r">' + n(wall) + ' sats</td><td class="r muted">' + pc(wall) + "</td></tr>" +
+        '<tr><td><span class="dot c3"></span>In the shared Painted Shacks fund</td><td class="r">' + n(rest) + ' sats</td><td class="r muted">' + pc(rest) + "</td></tr>" +
+        "</tbody></table>" +
+        '<p class="ctx">Your sats go into one Painted Shacks fund. Besides the family on your wall, it pays the monthly rewards of families whose walls don\'t have a paying partner yet, the monthly inspections, wall upkeep and running the app. ' +
+        (F.payouts ? "Since your payment arrived, the fund has paid " + n(F.sats) + " sats to families across JCC Camp, in " + n(F.payouts) + " monthly payouts. " : "") +
+        (S.family_max_rest_sats ? "In the rest of your term, the family on your wall can earn up to " + n(S.family_max_rest_sats) + " more sats (" + n(S.per_month_sats) + " a month)." : "") + "</p>";
+    }
     const what = p => p.reason === "weekly_learning"
       ? monthOf(p.period) + ": " + (p.weeks || 0) + " weekly lesson" + (p.weeks === 1 ? "" : "s") + (p.data_bonus_sats ? " + data bonus (" + n(p.data_bonus_sats) + " sats)" : "")
+      : p.reason === "before_app" ? monthOf(p.period) + ": " + (p.weeks || 0) + " weekly class" + (p.weeks === 1 ? "" : "es") + " (before the app)"
       : p.reason === "bonus" ? "Bonus" : p.reason === "correction" ? "Correction" : "Other payment";
     $("s-family").innerHTML = P.length
       ? '<div class="tablewrap"><table class="money"><thead><tr><th>Paid on</th><th>For</th><th class="r">Sats</th></tr></thead><tbody>' +
         P.map(p => "<tr><td>" + esc(day(p.paid_on)) + "</td><td>" + esc(what(p)) + '</td><td class="r">' + n(p.sats) + "</td></tr>").join("") +
         '</tbody><tfoot><tr><td colspan="2">Total paid to the family</td><td class="r">' + n(S.to_family_sats) + "</td></tr></tfoot></table></div>"
       : '<p class="muted" style="margin:0">No payout from the app yet.' + (S.first_app_payday ? " The first one is on " + esc(day(S.first_app_payday)) + "." : "") + "</p>";
-    $("s-family").innerHTML += '<p class="note" style="margin-top:6px">Each month the family earns 7,000 sats for each weekly lesson they finish, plus a data bonus, and only after passing that month\'s cleaning check. Payouts made before December 2026 were sent outside the app and are not listed here yet.</p>';
+    $("s-family").innerHTML += '<p class="note" style="margin-top:6px">Each month the family earns 7,000 sats for each weekly lesson they finish, plus a data bonus, and only after passing that month\'s cleaning check. Before December 2026 families earned the same 7,000 sats a week by attending classes, recorded in the class register.</p>';
     $("s-costs").innerHTML = C.length
       ? '<div class="tablewrap"><table class="money"><thead><tr><th>Date</th><th>What</th><th class="r">Sats</th></tr></thead><tbody>' +
         C.map(c => "<tr><td>" + esc(day(c.date)) + "</td><td>" + esc(c.what) + (c.proof ? " · " + ext(c.proof, "proof") : "") + '</td><td class="r">' + n(c.sats) + "</td></tr>").join("") +
