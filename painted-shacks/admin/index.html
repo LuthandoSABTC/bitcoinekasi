@@ -266,10 +266,10 @@ const db = {
   },
   async signOut() { if (!DEMO) await call("POST", "/api/logout", {}).catch(() => {}); location.hash = ""; location.reload(); },
   async loadAll() {
-    if (DEMO) { const d = window.PS_DEMO_DATA || {}; TABLES.forEach(t => cache[t] = cache[t] || structuredClone(d[t] || [])); cache.inspections = cache.inspections || d.inspections || []; cache.inspection_photos = cache.inspection_photos || d.inspection_photos || []; return; }
+    if (DEMO) { const d = window.PS_DEMO_DATA || {}; TABLES.forEach(t => cache[t] = cache[t] || structuredClone(d[t] || [])); cache.inspections = cache.inspections || d.inspections || []; cache.inspection_photos = cache.inspection_photos || d.inspection_photos || []; cache.inspection_videos = cache.inspection_videos || d.inspection_videos || []; return; }
     const d = await call("GET", "/api/data");
     TABLES.forEach(t => cache[t] = d[t.replace(/^ps_/, "")] || []);
-    cache.inspections = d.inspections || []; cache.inspection_photos = d.inspection_photos || [];
+    cache.inspections = d.inspections || []; cache.inspection_photos = d.inspection_photos || []; cache.inspection_videos = d.inspection_videos || [];
     if (d.inspection_rules) RULES = d.inspection_rules;
   },
   async save(table, row) {
@@ -318,6 +318,7 @@ const ANSWER = {good: "Good", fading: "Fading", damaged: "Damaged", yes: "Yes", 
 const inspectionsOf = shackId => (cache.inspections || []).filter(i => i.shack_id === shackId);   // newest first (server order)
 const lastInspection = shackId => inspectionsOf(shackId)[0];
 const photosOf = inspId => (cache.inspection_photos || []).filter(p => p.inspection_id === inspId);
+const videosOf = inspId => (cache.inspection_videos || []).filter(v => v.inspection_id === inspId);
 const saToday = () => new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10);
 function inspectionDue(s) {
   if (s.status === "removed") return "ok";
@@ -573,7 +574,7 @@ async function drawWallPhoto(s) {
     ${cur ? `<div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap"><img src="/api/public/wall-photo/${esc(cur.id)}.jpg" alt="Public wall photo" style="width:220px;max-width:100%;border-radius:10px;background:var(--raise)">
       <button class="btn danger small" type="button" id="wpremove">Remove from report</button></div>` : `<p class="muted">No public photo yet.</p>`}
     <div class="actions" style="margin-top:12px"><label class="btn ghost small" style="cursor:pointer">${cur ? "Upload a different photo" : "Upload a photo"}<input type="file" accept="image/*" id="wpfile" hidden></label></div>
-    ${insp.length ? `<p class="sub" style="margin-top:12px">Or use a photo from an inspection:</p><div style="display:flex;gap:8px;overflow-x:auto">${insp.map(p => `<div style="display:grid;gap:4px;justify-items:center"><img src="/api/photos/${esc(p.id)}" alt="Inspection photo ${esc(fmtDate(p.on))}" loading="lazy" style="width:120px;height:120px;object-fit:cover;border-radius:10px;background:var(--raise)"><button class="btn ghost small" type="button" data-wpuse="${esc(p.id)}">Use this</button></div>`).join("")}</div>` : ""}`;
+    ${insp.length ? `<p class="sub" style="margin-top:12px">Or use a picture from an inspection (taken from its video):</p><div style="display:flex;gap:8px;overflow-x:auto">${insp.map(p => `<div style="display:grid;gap:4px;justify-items:center"><img src="/api/photos/${esc(p.id)}" alt="Inspection photo ${esc(fmtDate(p.on))}" loading="lazy" style="width:120px;height:120px;object-fit:cover;border-radius:10px;background:var(--raise)"><button class="btn ghost small" type="button" data-wpuse="${esc(p.id)}">Use this</button></div>`).join("")}</div>` : ""}`;
   const done = async msg => { toast(msg); await drawWallPhoto(s); };
   $("#wpfile").addEventListener("change", async e => {
     const f = e.target.files[0]; if (!f) return;
@@ -602,22 +603,27 @@ function inspectionHistory(s) {
     <div class="head" style="margin:0"><div><h2>Inspections</h2><p class="sub">${list.length ? `Every ${RULES.every_days} days. ${due === "overdue" ? "Next one is overdue." : ""}` : "Not inspected yet."}</p></div>
       <a class="btn ghost small" href="/inspect/#/inspect/${esc(s.id)}">Inspect now</a></div>
     ${list.map(i => {
-      const ph = photosOf(i.id);
+      const ph = photosOf(i.id), vids = videosOf(i.id);
+      const still = ph.find(p => p.label === "Video still");
+      const pics = vids.length ? ph.filter(p => p !== still) : ph;
       return `<div class="insp" style="border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${fmtDate(i.inspected_on)}</b><span class="pill ${RESULT[i.result][1]}">${RESULT[i.result][0]}</span>
           <span class="muted" style="font-size:13px">by ${esc(i.inspector_name || "unknown")}</span>
           <button class="btn danger small" type="button" data-del-insp="${esc(i.id)}" style="margin-left:auto">Delete</button></div>
         <div class="muted" style="font-size:14px">Paint: <b>${ANSWER[i.paint]}</b> · Logo visible: <b>${ANSWER[i.logo]}</b> · Clean: <b>${i.clean ? {yes: "Clean", partly: "Needs tidying", no: "Dirty"}[i.clean] : "not checked"}</b></div>
         ${i.notes ? `<div style="font-size:14px">${esc(i.notes)}</div>` : ""}
-        ${ph.length ? `<div style="display:flex;gap:8px;overflow-x:auto">${ph.map(p => `<a href="/api/photos/${esc(p.id)}" target="_blank" rel="noopener"><img src="/api/photos/${esc(p.id)}" alt="${esc(p.label || "Inspection")} photo" loading="lazy" style="width:120px;height:120px;object-fit:cover;border-radius:10px;background:var(--raise)"></a>`).join("")}</div>` : ""}
-        ${i.photo_count > ph.length ? `<div class="muted" style="font-size:13px">${i.photo_count - ph.length} photo(s) still uploading from the inspector's phone.</div>` : ""}
+        ${vids.map(v => `<div style="display:grid;gap:4px;max-width:420px"><video controls playsinline preload="none" src="/api/videos/${esc(v.id)}" ${still ? `poster="/api/photos/${esc(still.id)}"` : ""} style="width:100%;max-height:420px;border-radius:10px;background:#000"></video>
+          <span class="muted" style="font-size:12px">Video${v.seconds ? ` · ${v.seconds} seconds` : ""} · ${(v.bytes / 1e6).toFixed(1)} MB · <a href="/api/videos/${esc(v.id)}" target="_blank" rel="noopener">Open in new tab</a></span></div>`).join("")}
+        ${i.video_count > vids.length ? `<div class="muted" style="font-size:13px">The video is still uploading from the inspector's phone.</div>` : ""}
+        ${pics.length ? `<div style="display:flex;gap:8px;overflow-x:auto">${pics.map(p => `<a href="/api/photos/${esc(p.id)}" target="_blank" rel="noopener"><img src="/api/photos/${esc(p.id)}" alt="${esc(p.label || "Inspection")} photo" loading="lazy" style="width:120px;height:120px;object-fit:cover;border-radius:10px;background:var(--raise)"></a>`).join("")}</div>` : ""}
+        ${!i.video_count && i.photo_count > ph.length ? `<div class="muted" style="font-size:13px">${i.photo_count - ph.length} photo(s) still uploading from the inspector's phone.</div>` : ""}
       </div>`;
     }).join("")}
   </div>`;
 }
 function bindInspectionHistory() {
   document.querySelectorAll("[data-del-insp]").forEach(b => b.addEventListener("click", async () => {
-    if (!confirm("Delete this inspection and its photos? This cannot be undone.")) return;
+    if (!confirm("Delete this inspection and its video or photos? This cannot be undone.")) return;
     try {
       if (!DEMO) await call("DELETE", "/api/inspections/" + b.dataset.delInsp);
       await db.loadAll(); toast("Inspection deleted"); route();

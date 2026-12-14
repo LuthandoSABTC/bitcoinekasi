@@ -118,6 +118,7 @@ create table if not exists inspections (
   result        text not null check (result in ('good','touch_up','repaint')),
   notes         text,
   photo_count   integer not null default 0,
+  video_count   integer not null default 0,   -- 1 when the inspector recorded a video (from 2026-12-14 a video is required)
   created_at    text not null default (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 create index if not exists inspections_shack_idx on inspections(shack_id, inspected_on);
@@ -133,6 +134,19 @@ create table if not exists inspection_photos (
   created_at    text not null default (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 create index if not exists inspection_photos_insp_idx on inspection_photos(inspection_id);
+
+-- Inspection videos (2026-12-14: inspectors record a short video instead of taking photos).
+-- Recorded small on the phone (about 480p, at most 30 seconds, about 2-4 MB); the file lives on disk next to the photos.
+create table if not exists inspection_videos (
+  id            text primary key,
+  inspection_id text not null references inspections(id) on delete cascade,
+  file          text not null,
+  mime          text not null,
+  bytes         integer not null,
+  seconds       integer,
+  created_at    text not null default (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+create index if not exists inspection_videos_insp_idx on inspection_videos(inspection_id);
 
 -- ---------------------------------------------------------------- Lightning payouts to shack owners
 -- One row of settings. Changes are kept in audit_log.
@@ -353,6 +367,8 @@ function open(file) {
   const db = new DatabaseSync(file);
   db.exec(SCHEMA);
   // 2026-11-27: owners are paid only when the lesson is done AND the shack passed a cleaning check.
+  if (!db.prepare("select 1 from pragma_table_info('inspections') where name = 'video_count'").get())
+    db.exec("alter table inspections add column video_count integer not null default 0");
   if (!db.prepare("select 1 from pragma_table_info('inspections') where name = 'clean'").get())
     db.exec("alter table inspections add column clean text check (clean is null or clean in ('yes','partly','no'))");
   if (!db.prepare("select 1 from pragma_table_info('pay_settings') where name = 'clean_window_days'").get()) {
@@ -622,7 +638,7 @@ function open(file) {
   // 2026-12-02 (Luthando): the 24 Nov 2026 inspection of shack #1 (Aqua & JAN3) was only a test. Remove it and its photo records.
   fixOnce("2026-12-02-remove-test-inspection-shack-1", () => {
     const ids = db.prepare("select i.id from inspections i join shacks s on s.id = i.shack_id where s.shack_no = 1 and i.inspected_on = '2026-11-24'").all().map(r => r.id);
-    for (const id of ids) { db.prepare("delete from inspection_photos where inspection_id = ?").run(id); db.prepare("delete from inspections where id = ?").run(id); }
+    for (const id of ids) { db.prepare("delete from inspection_photos where inspection_id = ?").run(id); db.prepare("delete from inspection_videos where inspection_id = ?").run(id); db.prepare("delete from inspections where id = ?").run(id); }
   });
   // 2026-12-02 (Luthando): no payment is pending (the one that was, Sparrow, has paid). Clear the "Payment pending" row.
   fixOnce("2026-12-02-no-payment-pending", () => {

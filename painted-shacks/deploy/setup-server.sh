@@ -138,9 +138,13 @@ $SITE_NAMES {
     Strict-Transport-Security "max-age=31536000"
     X-Content-Type-Options nosniff
     Referrer-Policy no-referrer
-    Permissions-Policy "camera=(), microphone=(), geolocation=()"
     -Server
   }
+  # Only the inspector app may use the camera and microphone (it records the inspection video inside the app).
+  @camera path /inspect /inspect/*
+  header @camera Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
+  @nocamera not path /inspect /inspect/*
+  header @nocamera Permissions-Policy "camera=(), microphone=(), geolocation=()"
   # The apps can never be shown inside another website. The public dashboard can, on bitcoinekasi.com only.
   @apps {
     not path /dashboard /dashboard/*
@@ -148,7 +152,7 @@ $SITE_NAMES {
   }
   header @apps {
     X-Frame-Options DENY
-    Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+    Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
   }
   @dash {
     path /dashboard /dashboard/*

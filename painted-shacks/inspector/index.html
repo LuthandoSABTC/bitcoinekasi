@@ -93,6 +93,19 @@ label.fld{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--muted)
 .ph .x{position:absolute;right:4px;top:4px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:16px;line-height:1}
 .ph input{position:absolute;opacity:0;width:1px;height:1px}
 .ph.filled{border-style:solid}
+.vid{display:grid;gap:8px}
+.vid video{width:100%;max-height:60vh;border-radius:12px;background:#000}
+.vid .rec-btn{display:grid;place-items:center;gap:6px;padding:22px 12px;border-radius:12px;background:var(--raise);border:1px dashed var(--line);color:var(--fg);font:600 16px var(--body);cursor:pointer;width:100%}
+.vid .alt{font-size:13px;color:var(--muted);text-decoration:underline;cursor:pointer;justify-self:start;background:none;border:0;padding:4px 0;position:relative}
+.vid .alt input{position:absolute;opacity:0;width:1px;height:1px}
+.rec{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column}
+.rec video{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
+.rec .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px calc(16px + env(safe-area-inset-bottom));color:#fff}
+.rec .tip{padding:calc(10px + env(safe-area-inset-top)) 16px 10px;color:#fff;font-size:14px;text-align:center;background:rgba(0,0,0,.6)}
+.rec .time{font:700 18px var(--mono);min-width:96px;font-variant-numeric:tabular-nums}
+.rec .shoot{width:76px;height:76px;border-radius:50%;border:4px solid #fff;background:#e5372b;flex:none}
+.rec .shoot.on{background:#e5372b;border-radius:18px;width:64px;height:64px;margin:6px}
+.rec .cancel{background:none;border:0;color:#fff;font:600 16px var(--body);min-width:96px;text-align:right;padding:10px 0}
 .result{display:flex;align-items:center;gap:10px;font-weight:600}
 .lastbox{display:grid;gap:4px;font-size:14px}
 .gal{display:flex;gap:8px;overflow-x:auto}
@@ -135,8 +148,8 @@ const Q = [
   ["logo", "Logo visible from the road", [["yes", "Yes", "g"], ["partly", "Partly", "w"], ["no", "No", "b"]]],
   ["clean", "Shack and yard clean", [["yes", "Clean", "g"], ["partly", "Needs tidying", "w"], ["no", "Dirty", "b"]]],
 ];
-const SLOTS = ["Front", "Logo", "Side"];
-const MAX_PHOTOS = 6;
+const MAX_SECONDS = 30;          // short video: small enough to send on mobile data
+const MAX_VIDEO_BYTES = 12e6;    // same limit as the server
 function resultOf(i) {          // same rule as the server
   if (i.paint === "damaged" || i.logo === "no") return "repaint";
   if (i.paint === "fading" || i.logo === "partly") return "touch_up";
@@ -177,7 +190,7 @@ async function call(method, url, body, type) {
 }
 
 /* ============================================================ offline queue (IndexedDB)
-   Each inspection is saved here first, with its photos, then sent when there is signal. */
+   Each inspection is saved here first, with its video, then sent when there is signal. */
 const idb = (() => {
   let dbp;
   const open = () => dbp || (dbp = new Promise((resolve, reject) => {
@@ -213,13 +226,17 @@ async function sync({quiet} = {}) {
       try {
         if (!item.sent) {
           await call("POST", "/api/inspections", {id: item.id, shack_id: item.shack_id, inspected_on: item.inspected_on,
-            paint: item.paint, logo: item.logo, clean: item.clean ?? null, notes: item.notes, photo_count: item.photos.length});
+            paint: item.paint, logo: item.logo, clean: item.clean ?? null, notes: item.notes, photo_count: item.photos.length, video_count: item.video ? 1 : 0});
           item.sent = true; item.error = null; await idb.put(item);
         }
         for (const p of item.photos) {
           if (p.sent) continue;
           await call("PUT", `/api/inspections/${item.id}/photos/${p.id}?label=${encodeURIComponent(p.label || "")}`, p.blob, "image/jpeg");
           p.sent = true; await idb.put(item);
+        }
+        if (item.video && !item.video.sent) {
+          await call("PUT", `/api/inspections/${item.id}/video/${item.video.id}?seconds=${item.video.seconds || ""}`, item.video.blob, item.video.type);
+          item.video.sent = true; await idb.put(item);
         }
         await idb.del(item.id); sent++;
       } catch (e) {
@@ -280,6 +297,7 @@ const IC = {
   done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
   me: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
   back: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>',
+  vid: '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/></svg>',
   cam: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="4"/></svg>',
 };
 function shell(active, body) {
@@ -342,11 +360,11 @@ pages.list = () => {
 };
 
 /* ---------- the inspection form */
-let draft = null;      // {shack_id, photos: [{id,label,blob,url}]}
+let draft = null;      // {shack_id, video: {id,blob,type,seconds,url,still}}
 pages.inspect = id => {
   const s = shackList().find(x => x.id === id);
   if (!s) return notFound();
-  if (!draft || draft.shack_id !== id) { clearDraft(); draft = {shack_id: id, photos: [], answers: {}, notes: "", inspected_on: localDate()}; }
+  if (!draft || draft.shack_id !== id) { clearDraft(); draft = {shack_id: id, video: null, answers: {}, notes: "", inspected_on: localDate()}; }
   const last = s.last_on ? `<div class="lastbox"><span>Last checked <b>${fmtDate(s.last_on)}</b> · <span class="pill ${RESULT[s.last_result]?.[1] || ""}">${RESULT[s.last_result]?.[0] || ""}</span></span>
       ${s.last_notes ? `<span class="muted">“${esc(s.last_notes)}”</span>` : ""}</div>` : '<div class="muted" style="font-size:14px">Never inspected before.</div>';
   shell("list", `
@@ -362,8 +380,8 @@ pages.inspect = id => {
       ${Q.map(([k, label, opts]) => `<fieldset class="q" style="border:0;margin:0;padding:0"><legend class="lbl" style="padding:0;margin-bottom:8px">${label}</legend><div class="seg">
         ${opts.map(([v, t, c]) => `<input type="radio" name="${k}" id="${k}-${v}" value="${v}" ${draft.answers[k] === v ? "checked" : ""}><label class="${c}" for="${k}-${v}">${t}</label>`).join("")}
       </div></fieldset>`).join("")}
-      <div class="q"><div class="lbl">Photos <span class="muted" style="font-weight:400;font-size:13px">front, logo and side</span></div>
-        <div class="photos" id="photos"></div></div>
+      <div class="q"><div class="lbl">Video <span class="muted" style="font-weight:400;font-size:13px">must have · up to ${MAX_SECONDS} seconds</span></div>
+        <div class="vid" id="video"></div></div>
       <label class="fld">Notes<textarea name="notes" placeholder="What did you see? e.g. logo peeling on the right corner">${esc(draft.notes)}</textarea></label>
       <label class="fld">Date of inspection<input type="date" name="inspected_on" value="${esc(draft.inspected_on)}" max="${localDate()}"></label>
       <div id="res" class="result"></div>
@@ -383,18 +401,19 @@ pages.inspect = id => {
     showResult();
   });
   form.notes.addEventListener("input", e => { draft.notes = e.target.value; });
-  drawPhotos(); showResult();
+  drawVideo(); showResult();
   form.addEventListener("submit", async e => {
     e.preventDefault();
     const missing = Q.filter(([k]) => !draft.answers[k]).map(([, l]) => l);
     if (missing.length) return toast("Please answer: " + missing.join(", "), true);
-    if (!draft.photos.length && !confirm("No photos added. Save without photos?")) return;
+    if (!draft.video) { $("#video")?.scrollIntoView({behavior: "smooth", block: "center"}); return toast("Record a video of the shack first.", true); }
     const on = draft.inspected_on || localDate();
     if (on > localDate()) return toast("The date can't be in the future.", true);
     const btn = $("#save"); btn.disabled = true;
     const item = {id: uid(), shack_id: s.id, shack_no: s.shack_no, logo_name: s.logo, owner_name: s.owner_name, inspected_on: on,
       ...draft.answers, notes: draft.notes.trim() || null, saved_at: new Date().toISOString(), sent: false,
-      photos: draft.photos.map(p => ({id: p.id, label: p.label, blob: p.blob, sent: false}))};
+      photos: draft.video.still ? [{id: uid(), label: "Video still", blob: draft.video.still, sent: false}] : [],
+      video: {id: draft.video.id, blob: draft.video.blob, type: draft.video.type, seconds: draft.video.seconds, sent: false}};
     try { await idb.put(item); }
     catch (err) { btn.disabled = false; return toast("Could not save on this phone: " + (err.message || err), true); }
     clearDraft();
@@ -405,46 +424,183 @@ pages.inspect = id => {
   });
 };
 
-function clearDraft() { draft?.photos.forEach(p => URL.revokeObjectURL(p.url)); draft = null; }
+function clearDraft() { if (draft?.video) URL.revokeObjectURL(draft.video.url); draft = null; }
 
-function drawPhotos() {
-  const box = $("#photos"); if (!box) return;
-  const used = new Set(draft.photos.map(p => p.label));
-  const nextLabel = SLOTS.find(l => !used.has(l)) || "Extra";
-  box.innerHTML = draft.photos.map((p, i) => `<div class="ph filled"><img src="${p.url}" alt="${esc(p.label)} photo"><span class="tag">${esc(p.label)}</span>
-      <button type="button" class="x" data-del="${i}" aria-label="Remove ${esc(p.label)} photo">×</button></div>`).join("")
-    + (draft.photos.length < MAX_PHOTOS ? `<label class="ph">${IC.cam}<span>Add ${esc(nextLabel.toLowerCase())} photo</span>
-        <input type="file" accept="image/*" capture="environment" id="pick" data-label="${esc(nextLabel)}"></label>` : "");
-  $$("[data-del]", box).forEach(b => b.addEventListener("click", () => {
-    const [p] = draft.photos.splice(Number(b.dataset.del), 1); URL.revokeObjectURL(p.url); drawPhotos();
-  }));
-  $("#pick")?.addEventListener("change", async e => {
+function drawVideo() {
+  const box = $("#video"); if (!box) return;
+  const v = draft.video;
+  box.innerHTML = v
+    ? `<video src="${v.url}" controls playsinline preload="metadata"></video>
+       <div class="muted" style="font-size:13px">${v.seconds ? v.seconds + " seconds · " : ""}${(v.blob.size / 1e6).toFixed(1)} MB</div>
+       <button type="button" class="btn ghost small" id="again">Record again</button>`
+    : `<button type="button" class="rec-btn" id="rec">${IC.vid}<span>Record video</span>
+         <span class="muted" style="font-weight:400;font-size:13px">Walk around slowly: front, logo, side and yard</span></button>
+       <label class="alt">Camera not opening? Use the phone's camera app<input type="file" accept="video/*" capture="environment" id="pickvid"></label>`;
+  const start = async () => {
+    const got = await recordVideo();
+    if (got) await useVideo(got);
+  };
+  $("#rec")?.addEventListener("click", start);
+  $("#again")?.addEventListener("click", () => {
+    if (!confirm("Delete this video and record a new one?")) return;
+    URL.revokeObjectURL(draft.video.url); draft.video = null; drawVideo(); start();
+  });
+  $("#pickvid")?.addEventListener("change", async e => {
     const file = e.target.files[0]; if (!file) return;
-    const label = e.target.dataset.label;
-    try {
-      const blob = await shrink(file);
-      draft.photos.push({id: uid(), label, blob, url: URL.createObjectURL(blob)});
-      drawPhotos();
-    } catch (err) { toast("Could not read that photo. Try again.", true); }
+    try { const got = await fromCameraApp(file); if (got) await useVideo(got); }
+    catch (err) { busy(false); toast(err.message || "Could not use that video. Try again.", true); }
   });
 }
 
-// Make photos small before saving: longest side 1280 px, JPEG quality 0.72 (about 150-300 KB).
-async function shrink(file, max = 1280, quality = 0.72) {
-  let src;
-  try { src = await createImageBitmap(file, {imageOrientation: "from-image"}); }
-  catch (e) {
-    src = await new Promise((resolve, reject) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = reject; img.src = URL.createObjectURL(file); });
+async function useVideo({blob, type, seconds}) {
+  if (blob.size > MAX_VIDEO_BYTES) return toast(`That video is too big (${(blob.size / 1e6).toFixed(1)} MB). Record a shorter one.`, true);
+  if (!draft) return;
+  busy("Getting the video ready…");
+  const still = await stillFrom(blob).catch(() => null);
+  busy(false);
+  if (!draft) return;
+  draft.video = {id: uid(), blob, type, seconds, still, url: URL.createObjectURL(blob)};
+  drawVideo();
+}
+
+// Which kind of video this phone can record. MP4 first: it plays on every phone and computer.
+function recType() {
+  if (!window.MediaRecorder) return null;
+  const opts = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp8,opus", "video/webm"];
+  return opts.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || "";
+}
+const baseType = t => /mp4/.test(t) ? "video/mp4" : "video/webm";
+
+// Full-screen camera inside the app: small video (about 480p, low bit rate), stops by itself at MAX_SECONDS.
+function recordVideo() {
+  const type = recType();
+  if (type === null || !navigator.mediaDevices?.getUserMedia) {
+    toast("This phone can't record inside the app. Tap \"Use the phone's camera app\".", true);
+    return Promise.resolve(null);
   }
-  const w0 = src.width || src.naturalWidth, h0 = src.height || src.naturalHeight;
-  const k = Math.min(1, max / Math.max(w0, h0));
-  const c = document.createElement("canvas");
-  c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
-  c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
-  if (src.close) src.close(); else if (src.src) URL.revokeObjectURL(src.src);
-  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", quality));
-  if (!blob) throw new Error("Could not compress");
-  return blob;
+  return new Promise(async resolve => {
+    const video = {facingMode: {ideal: "environment"}, width: {ideal: 640}, height: {ideal: 480}, frameRate: {ideal: 24, max: 30}};
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({video, audio: true}); }
+    catch (e) {
+      try { stream = await navigator.mediaDevices.getUserMedia({video, audio: false}); }
+      catch (e2) {
+        toast("The camera did not open. Allow the camera for this site, or tap \"Use the phone's camera app\".", true);
+        return resolve(null);
+      }
+    }
+    const ov = document.createElement("div");
+    ov.className = "rec";
+    ov.innerHTML = `<div class="tip">Walk around slowly: front, logo, side and yard. Up to ${MAX_SECONDS} seconds.</div>
+      <video autoplay muted playsinline></video>
+      <div class="bar"><span class="time" id="rt">0:00 / 0:${MAX_SECONDS}</span>
+        <button type="button" class="shoot" id="rs" aria-label="Start recording"></button>
+        <button type="button" class="cancel" id="rc">Cancel</button></div>`;
+    document.body.appendChild(ov);
+    const view = $("video", ov); view.srcObject = stream;
+    let rec = null, chunks = [], t0 = 0, tick = null, finished = false;
+    const close = result => {
+      if (finished) return; finished = true;
+      clearInterval(tick); stream.getTracks().forEach(t => t.stop()); ov.remove(); resolve(result);
+    };
+    const secs = () => Math.min(MAX_SECONDS, Math.round((Date.now() - t0) / 1000));
+    const stop = () => { if (rec && rec.state !== "inactive") rec.stop(); };
+    $("#rc", ov).addEventListener("click", () => { if (rec && rec.state !== "inactive") { rec.onstop = null; rec.stop(); } close(null); });
+    $("#rs", ov).addEventListener("click", () => {
+      if (rec) return stop();
+      try {
+        const o = {videoBitsPerSecond: 600000, audioBitsPerSecond: 32000};
+        if (type) o.mimeType = type;
+        rec = new MediaRecorder(stream, o);
+      } catch (e) { toast("Could not start recording: " + (e.message || e), true); return close(null); }
+      rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = () => {
+        const seconds = secs();
+        const t = baseType(rec.mimeType || type || "video/webm");
+        const blob = new Blob(chunks, {type: t});
+        close(blob.size ? {blob, type: t, seconds} : null);
+        if (!blob.size) toast("Nothing was recorded. Try again.", true);
+      };
+      rec.start(1000); t0 = Date.now();
+      const btn = $("#rs", ov); btn.classList.add("on"); btn.setAttribute("aria-label", "Stop recording");
+      tick = setInterval(() => {
+        const s = secs();
+        $("#rt", ov).textContent = `0:${String(s).padStart(2, "0")} / 0:${MAX_SECONDS}`;
+        if (s >= MAX_SECONDS) stop();
+      }, 250);
+    });
+  });
+}
+
+// A video from the phone's own camera app is usually big: check the length and make it smaller here before saving.
+async function fromCameraApp(file) {
+  if (!/^video\//.test(file.type || "video/")) throw new Error("That is not a video.");
+  const url = URL.createObjectURL(file);
+  try {
+    const v = document.createElement("video");
+    v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
+    await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(new Error("This phone can't open that video. Try recording in the app.")); });
+    const dur = v.duration;
+    if (isFinite(dur) && dur > MAX_SECONDS + 5) throw new Error(`That video is ${Math.round(dur)} seconds. Record one of at most ${MAX_SECONDS} seconds.`);
+    const seconds = isFinite(dur) ? Math.round(dur) : null;
+    const plainType = /quicktime/.test(file.type) ? "video/quicktime" : /webm/.test(file.type) ? "video/webm" : "video/mp4";
+    const type = recType();
+    if (file.size <= 4e6 || type === null || !HTMLCanvasElement.prototype.captureStream) {
+      if (file.size > MAX_VIDEO_BYTES) throw new Error(`That video is too big (${(file.size / 1e6).toFixed(1)} MB). Try recording in the app instead.`);
+      return {blob: file, type: plainType, seconds};
+    }
+    // Play it once into a small canvas and record that (takes as long as the video).
+    const k = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(v.videoWidth * k / 2) * 2; c.height = Math.round(v.videoHeight * k / 2) * 2;
+    const g = c.getContext("2d");
+    const rec = new MediaRecorder(c.captureStream(24), {...(type ? {mimeType: type} : {}), videoBitsPerSecond: 600000});
+    const chunks = [];
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    const stopped = new Promise(ok => { rec.onstop = ok; });
+    busy("Making the video smaller…");
+    rec.start(1000);
+    await v.play();
+    await new Promise(ok => {
+      const draw = () => {
+        g.drawImage(v, 0, 0, c.width, c.height);
+        if (isFinite(dur)) busy(`Making the video smaller… ${Math.round(v.currentTime)} of ${Math.round(dur)} seconds`);
+        if (v.ended || v.currentTime >= MAX_SECONDS + 5) return ok();
+        requestAnimationFrame(draw);
+      };
+      v.onended = ok; draw();
+    });
+    rec.stop(); await stopped; busy(false);
+    const t = baseType(rec.mimeType || type || "video/webm");
+    return {blob: new Blob(chunks, {type: t}), type: t, seconds};
+  } finally { URL.revokeObjectURL(url); }
+}
+
+// One picture from the video (after half a second): admins see it in lists and can use it as the public wall photo.
+async function stillFrom(blob, max = 1280) {
+  const url = URL.createObjectURL(blob);
+  const v = document.createElement("video");
+  v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
+  try {
+    const wait = (ev, ms = 5000) => new Promise((ok, no) => { const t = setTimeout(() => no(new Error("timeout")), ms); v.addEventListener(ev, () => { clearTimeout(t); ok(); }, {once: true}); });
+    await wait("loadeddata");
+    try { await v.play(); v.pause(); } catch (e) {}
+    const p = wait("seeked", 3000); v.currentTime = Math.min(0.5, isFinite(v.duration) ? v.duration / 2 : 0.5); await p.catch(() => {});
+    if (!v.videoWidth) throw new Error("no picture");
+    const k = Math.min(1, max / Math.max(v.videoWidth, v.videoHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+    c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+    return await new Promise(r => c.toBlob(r, "image/jpeg", 0.72));
+  } finally { URL.revokeObjectURL(url); v.removeAttribute("src"); }
+}
+
+// A "please wait" cover while the phone works on the video.
+function busy(msg) {
+  let el = $("#busy");
+  if (!msg) return el && el.remove();
+  if (!el) { el = document.createElement("div"); el.id = "busy"; el.className = "rec"; el.style.cssText = "display:grid;place-items:center;padding:24px;text-align:center;color:#fff;background:rgba(0,0,0,.85)"; el.setAttribute("role", "status"); document.body.appendChild(el); }
+  el.textContent = msg;
 }
 
 /* ---------- my inspections */
@@ -452,11 +608,14 @@ pages.done = () => {
   const urls = [];
   const pend = queue.slice().reverse().map(q => {
     const [t, c] = RESULT[resultOf(q)];
-    const sentPhotos = q.photos.filter(p => p.sent).length;
+    const parts = q.photos.length + (q.video ? 1 : 0);
+    const sentParts = q.photos.filter(p => p.sent).length + (q.video?.sent ? 1 : 0);
     const thumbs = q.photos.map(p => { const u = URL.createObjectURL(p.blob); urls.push(u); return `<img src="${u}" alt="">`; }).join("");
+    const what = q.video ? `video${q.video.seconds ? " " + q.video.seconds + "s" : ""} · ${(q.video.blob.size / 1e6).toFixed(1)} MB`
+                         : `${q.photos.length} photo${q.photos.length === 1 ? "" : "s"}`;
     return `<div class="card" style="gap:8px">
       <div style="display:flex;gap:12px;align-items:center"><span class="no">${pad(q.shack_no)}</span>
-        <div style="flex:1;min-width:0"><b>${esc(q.logo_name || "Shack " + q.shack_no)}</b><div class="muted" style="font-size:13px">${fmtDate(q.inspected_on)} · ${q.photos.length} photo${q.photos.length === 1 ? "" : "s"}${q.sent ? ` · ${sentPhotos} of ${q.photos.length} sent` : ""}</div></div>
+        <div style="flex:1;min-width:0"><b>${esc(q.logo_name || "Shack " + q.shack_no)}</b><div class="muted" style="font-size:13px">${fmtDate(q.inspected_on)} · ${what}${q.sent && parts ? ` · ${sentParts} of ${parts} parts sent` : ""}</div></div>
         <span class="pill ${c}">${t}</span></div>
       ${thumbs ? `<div class="gal">${thumbs}</div>` : ""}
       ${q.error ? `<div class="note bad">${esc(q.error)}</div><div><button class="btn danger small" data-drop="${esc(q.id)}">Delete this inspection</button></div>`
@@ -465,7 +624,8 @@ pages.done = () => {
   }).join("");
   const sentList = mine.map(m => {
     const [t, c] = RESULT[m.result];
-    const ph = m.photos_received < m.photo_count ? `${m.photos_received} of ${m.photo_count} photos` : `${m.photo_count} photo${m.photo_count === 1 ? "" : "s"}`;
+    const ph = m.video_count ? (m.videos_received ? "video" : "video still sending")
+      : m.photos_received < m.photo_count ? `${m.photos_received} of ${m.photo_count} photos` : `${m.photo_count} photo${m.photo_count === 1 ? "" : "s"}`;
     return `<div class="item"><span class="no">${pad(m.shack_no)}</span><div class="main"><b>${fmtDate(m.inspected_on)}</b><small>${ph} · uploaded${m.notes ? " · " + esc(m.notes) : ""}</small></div><span class="pill ${c}">${t}</span></div>`;
   }).join("");
   shell("done", `
@@ -494,7 +654,7 @@ pages.me = () => {
     </form>
     <div class="card">
       <h2>This app</h2>
-      <p class="muted" style="margin:0;font-size:14px">This app shows shacks, logos and photos only. It has no payments or Lightning addresses. To keep it on your phone, use your browser's menu and choose "Add to Home screen".</p>
+      <p class="muted" style="margin:0;font-size:14px">This app shows shacks, logos and inspection videos only. It has no payments or Lightning addresses. To keep it on your phone, use your browser's menu and choose "Add to Home screen".</p>
       <button class="btn ghost" id="refresh">Update shack list</button>
       ${me?.role === "admin" ? '<a class="btn ghost" href="/">Open the admin app</a>' : ""}
       <button class="btn danger" id="out">Sign out</button>

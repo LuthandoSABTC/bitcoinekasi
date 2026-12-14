@@ -17,6 +17,8 @@ const SESSION_DAYS = 14;
 const COOKIE = COOKIE_SECURE ? "__Host-ps_session" : "ps_session";
 const PHOTO_DIR = process.env.PHOTO_DIR || require("node:path").join(require("node:path").dirname(DB_PATH), "photos");
 const MAX_PHOTO_BYTES = 1.5e6;      // the phone shrinks photos to about 150-300 KB before sending
+const MAX_VIDEO_BYTES = 12e6;       // the phone records about 480p for at most 30 seconds (about 2-4 MB); this leaves room for phones that ignore the size asked for
+const VIDEO_TYPES = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
 // How often each shack is due for an inspection. Follows the cleaning-check window in payment settings
 // (window minus 5 days, so there is time before pay day), unless INSPECT_EVERY_DAYS is set in the service file.
 const DUE_SOON_DAYS = 14;
@@ -273,6 +275,7 @@ async function handle(req, res) {
     out.inspections = db.prepare(`select i.*, s.full_name as inspector_name from inspections i left join staff s on s.id = i.inspector_id
                                    order by i.inspected_on desc, i.created_at desc`).all();
     out.inspection_photos = db.prepare("select id, inspection_id, label, bytes, created_at from inspection_photos order by created_at").all();
+    out.inspection_videos = db.prepare("select id, inspection_id, mime, bytes, seconds, created_at from inspection_videos order by created_at").all();
     out.inspection_rules = { every_days: inspectEveryDays(), due_soon_days: dueSoonDays() };
     return send(res, 200, out);
   }
@@ -506,19 +509,47 @@ function sweepPhotos() {
   const fs = require("node:fs"), path = require("node:path");
   try {
     db.prepare("delete from inspection_photos where inspection_id not in (select id from inspections)").run();
-    const keep = new Set(db.prepare("select file from inspection_photos").all().map(r => r.file));
+    db.prepare("delete from inspection_videos where inspection_id not in (select id from inspections)").run();
+    const keep = new Set(db.prepare("select file from inspection_photos union all select file from inspection_videos").all().map(r => r.file));
     for (const month of fs.existsSync(PHOTO_DIR) ? fs.readdirSync(PHOTO_DIR) : []) {
       const dir = path.join(PHOTO_DIR, month);
       if (month === "public" || month === "logos" || !fs.statSync(dir).isDirectory()) continue;
-      for (const f of fs.readdirSync(dir)) if (!keep.has(`${month}/${f}`)) fs.unlinkSync(path.join(dir, f));
+      for (const f of fs.readdirSync(dir)) if (!f.endsWith(".part") && !keep.has(`${month}/${f}`)) fs.unlinkSync(path.join(dir, f));
     }
   } catch (e) { console.error("photo sweep", e); }
 }
 
-function readBody(req, limit) {
+// WebM starts with the EBML mark; MP4 and phone .mov files have "ftyp" at byte 4.
+function isVideo(buf) {
+  if (buf.length < 2000) return false;
+  if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return true;
+  return buf.toString("latin1", 4, 8) === "ftyp";
+}
+
+// Send a file from disk, in pieces when the browser asks for a range (video players do).
+function sendFileRange(req, res, full, type) {
+  const fs = require("node:fs");
+  let size; try { size = fs.statSync(full).size; } catch { throw new Bad("Video file missing", 404); }
+  const head = { "Content-Type": type, "Accept-Ranges": "bytes", "Cache-Control": "private, max-age=2592000, immutable" };
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || "").trim());
+  let start = 0, end = size - 1, status = 200;
+  if (m && (m[1] || m[2])) {
+    if (m[1]) { start = Number(m[1]); if (m[2]) end = Math.min(size - 1, Number(m[2])); }
+    else start = Math.max(0, size - Number(m[2]));      // "bytes=-500": the last 500 bytes
+    if (start > end || start >= size) { res.writeHead(416, { "Content-Range": `bytes */${size}` }); res.end(); return true; }
+    status = 206; head["Content-Range"] = `bytes ${start}-${end}/${size}`;
+  }
+  head["Content-Length"] = end - start + 1;
+  res.writeHead(status, head);
+  if (req.method === "HEAD") { res.end(); return true; }
+  fs.createReadStream(full, { start, end }).on("error", () => res.destroy()).pipe(res);
+  return true;
+}
+
+function readBody(req, limit, tooBig = "That photo is too big. Try again; the app makes it smaller.") {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
-    req.on("data", c => { size += c.length; if (size > limit) { reject(new Bad("That photo is too big. Try again; the app makes it smaller.", 413)); req.destroy(); } else chunks.push(c); });
+    req.on("data", c => { size += c.length; if (size > limit) { reject(new Bad(tooBig, 413)); req.destroy(); } else chunks.push(c); });
     req.on("end", () => resolve(Buffer.concat(chunks)));
     req.on("error", reject);
   });
@@ -547,8 +578,9 @@ async function inspectorRoutes(req, res, p, method, user, url) {
 
   // My own inspections (last 120 days).
   if (p === "/api/inspector/mine" && method === "GET") {
-    const rows = db.prepare(`select i.id, i.shack_id, s.shack_no, i.inspected_on, i.paint, i.logo, i.result, i.notes, i.photo_count,
-                               (select count(*) from inspection_photos where inspection_id = i.id) as photos_received
+    const rows = db.prepare(`select i.id, i.shack_id, s.shack_no, i.inspected_on, i.paint, i.logo, i.result, i.notes, i.photo_count, i.video_count,
+                               (select count(*) from inspection_photos where inspection_id = i.id) as photos_received,
+                               (select count(*) from inspection_videos where inspection_id = i.id) as videos_received
                              from inspections i join shacks s on s.id = i.shack_id
                              where i.inspector_id = ? and i.inspected_on >= ? order by i.inspected_on desc, i.created_at desc`).all(user.id, addDays(today(), -120));
     return send(res, 200, rows);
@@ -569,8 +601,9 @@ async function inspectorRoutes(req, res, p, method, user, url) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(on) || on > addDays(today(), 1) || on < addDays(today(), -60)) throw new Bad("The inspection date is not valid.");
     const notes = b.notes == null ? null : String(b.notes).trim().slice(0, 2000) || null;
     const photoCount = Math.max(0, Math.min(8, Number(b.photo_count) || 0));
+    const videoCount = Math.max(0, Math.min(1, Number(b.video_count) || 0));
     const row = { id, shack_id: b.shack_id, inspector_id: user.id, inspected_on: on, paint: b.paint, logo: b.logo, clean: b.clean ?? null,
-                  result: resultOf(b), notes, photo_count: photoCount };
+                  result: resultOf(b), notes, photo_count: photoCount, video_count: videoCount };
     const saved = tx(() => {
       const cols = Object.keys(row);
       db.prepare(`insert into inspections(${cols}) values (${cols.map(() => "?")})`).run(...cols.map(c => row[c]));
@@ -601,6 +634,38 @@ async function inspectorRoutes(req, res, p, method, user, url) {
     const label = String(url.searchParams.get("label") || "").slice(0, 40) || null;
     db.prepare("insert into inspection_photos(id, inspection_id, label, file, bytes) values (?,?,?,?,?)").run(pid, iid, label, file, buf.length);
     return send(res, 201, { ok: true });
+  }
+
+  // Upload the video of an inspection: raw MP4 or WebM body (one per inspection).
+  const vu = p.match(/^\/api\/inspections\/([\w-]{8,64})\/video\/([\w-]{8,64})$/);
+  if (vu && method === "PUT") {
+    const [, iid, vid] = vu;
+    const insp = db.prepare("select * from inspections where id = ?").get(iid);
+    if (!insp) throw new Bad("Send the inspection first.", 404);
+    if (insp.inspector_id !== user.id && user.role !== "admin") throw new Bad("This is someone else's inspection.", 403);
+    if (db.prepare("select 1 from inspection_videos where id = ?").get(vid)) return send(res, 200, { ok: true, already: true });
+    if (db.prepare("select 1 from inspection_videos where inspection_id = ?").get(iid)) throw new Bad("This inspection already has a video.", 409);
+    const mime = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+    if (!VIDEO_TYPES[mime]) throw new Bad("Videos must be MP4 or WebM.", 415);
+    const buf = await readBody(req, MAX_VIDEO_BYTES, "That video is too big. Record a shorter one (at most 30 seconds).");
+    if (!isVideo(buf)) throw new Bad("That file is not a video.", 415);
+    const fs = require("node:fs"), path = require("node:path");
+    const file = `${insp.inspected_on.slice(0, 7)}/${vid}.${VIDEO_TYPES[mime]}`, full = photoPath(file);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full + ".part", buf); fs.renameSync(full + ".part", full);
+    const sec = Math.round(Number(url.searchParams.get("seconds")));
+    db.prepare("insert into inspection_videos(id, inspection_id, file, mime, bytes, seconds) values (?,?,?,?,?,?)")
+      .run(vid, iid, file, mime, buf.length, sec > 0 && sec < 600 ? sec : null);
+    if (!insp.video_count) db.prepare("update inspections set video_count = 1 where id = ?").run(iid);
+    return send(res, 201, { ok: true });
+  }
+
+  // Play a video (any signed-in admin or inspector). Answers Range requests: phones and Safari need them to play and skip.
+  const gv = p.match(/^\/api\/videos\/([\w-]{8,64})$/);
+  if (gv && method === "GET") {
+    const row = db.prepare("select file, mime from inspection_videos where id = ?").get(gv[1]);
+    if (!row) throw new Bad("Not found", 404);
+    return sendFileRange(req, res, photoPath(row.file), row.mime);
   }
 
   // Show a photo (any signed-in admin or inspector).
