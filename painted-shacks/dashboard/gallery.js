@@ -4,9 +4,9 @@
   "use strict";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const GROUPS = [["paid", "Paid partners", "Paid partner"], ["thanks", "Thank-you walls", "Thank-you wall"], ["ekasi", "Bitcoin Ekasi", "Bitcoin Ekasi"],
+  const GROUPS = [["paid", "Paid partners", "Paid partner"], ["thanks", "Thank-you walls", "Thank-you wall"], ["ekasi", "Bitcoin Ekasi", "Bitcoin Ekasi"], ["art", "Artists / graffiti", "Artwork"],
     ["other", "Previously painted logos", "Previously painted"]];
-  const tag = g => (GROUPS.find(x => x[0] === g) || GROUPS[3])[2];
+  const tag = g => (GROUPS.find(x => x[0] === g) || GROUPS[4])[2];
   const FIRST = 12; // photos shown before "Show all"
   let all = [], filter = "all", showAll = false, sig = "", view = [], at = -1, lastFocus = null;
 
@@ -14,7 +14,7 @@
     const s = JSON.stringify(photos);
     if (s === sig) return; // the report reloads every minute; keep the grid (and the viewer) as they are
     sig = s;
-    const order = g => { const i = GROUPS.findIndex(x => x[0] === g); return i < 0 ? 3 : i; };
+    const order = g => { const i = GROUPS.findIndex(x => x[0] === g); return i < 0 ? 4 : i; };
     all = photos.map((p, i) => ({ ...p, i })).sort((a, b) => order(a.group) - order(b.group) || a.i - b.i);
     if (!all.length) return;
     $("photos-count").textContent = all.length + " painted walls";

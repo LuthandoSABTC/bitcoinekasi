@@ -77,11 +77,13 @@
     // Bitcoin Ekasi, and every other logo. Each row shows how many walls and the logos as chips.
     // 14 Dec 2026 (Luthando): Human Rights Foundation and the Master shack are thank-you walls; Bitrefill moved to other logos for now.
     const THANKS = /^(adopting bitcoin|live from bitcoin beach|machankura|bitcoin beach|human rights foundation|hrf|(the )?master[ -]?shack)$/i;
-    const EKASI = /^(casper|caspei|mural)$/i; // graffiti Bitcoin Ekasi paid an artist to paint
-    const kindOf = s => (D.paidNames.some(r => r.test(s.name.trim())) || s.kind === "paid" ? "paid" : THANKS.test(s.name.trim()) ? "thanks" : s.kind === "ekasi" || EKASI.test(s.name.trim()) ? "ekasi" : "other");
+    const EKASI = /^(casper|caspei|mural|graffiti|art(work)?)$/i; // art walls: graffiti and murals by artists
+    const kindOf = s => (D.paidNames.some(r => r.test(s.name.trim())) || s.kind === "paid" ? "paid" : THANKS.test(s.name.trim()) ? "thanks" : EKASI.test(s.name.trim()) ? "art" : s.kind === "ekasi" ? "ekasi" : "other");
     const GROUPS = [["paid", "Paid partners", "They pay in sats for their logo. This money pays the families."],
       ["thanks", "Thank-you walls", "Painted by the team to thank a project."],
-      ["ekasi", "Bitcoin Ekasi", "Our own logo, and graffiti we paid an artist to paint."],
+      ["ekasi", "Bitcoin Ekasi", "Our own logo on family homes."],
+      // 14 Dec 2026 (Luthando, Hermann): art walls are their own group, so people see they can sponsor an artwork, not only a logo.
+      ["art", "Artists / graffiti", "Graffiti and murals painted by artists. You can sponsor an artwork too, not only a logo."],
       ["other", "Previously painted logos", "Bitcoin projects and communities painted on family homes before, which we are proud to show."]];
     const sp = d.sponsors || [];
     const base = GROUPS.map(([key, label, desc]) => { const list = sp.filter(s => kindOf(s) === key);
