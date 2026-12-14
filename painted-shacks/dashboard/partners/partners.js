@@ -127,6 +127,25 @@
       : '<p class="muted" style="margin:0">No costs recorded for your wall yet.</p>';
   }
 
+  // Cleaning inspection videos of this partner's own wall(s) (Luthando, 14 Dec 2026). The video only loads when opened.
+  function drawVideos() {
+    const V = data.videos || [], many = (data.walls || []).length > 1;
+    $("vids").hidden = !V.length;
+    $("vid-list").innerHTML = V.map(v => {
+      const r = RESULT[v.clean] || ["Checked", ""];
+      const src = (data.admin_view ? "/api/videos/" : "/api/partner/video/") + encodeURIComponent(v.id);
+      return '<li><details data-src="' + esc(src) + '"><summary style="margin:0">' + esc(day(v.inspected_on)) + (many ? " · Shack " + pad(v.shack_no) : "") +
+        ' <span class="pill ' + r[1] + '">' + r[0] + "</span>" + (v.seconds ? ' <span class="muted" style="font-weight:400">' + v.seconds + " s</span>" : "") + "</summary></details></li>";
+    }).join("");
+  }
+  document.addEventListener("toggle", e => {
+    const d = e.target;
+    if (!(d instanceof HTMLDetailsElement) || !d.dataset.src || !d.open || d.querySelector("video")) return;
+    const v = document.createElement("video");
+    v.className = "vid"; v.controls = true; v.playsInline = true; v.preload = "metadata"; v.src = d.dataset.src;
+    d.appendChild(v);
+  }, true);
+
   // Posts as a short list; each opens to show its numbers (Hermann, 11 Dec 2026: keep the page from getting crowded).
   function drawPosts() {
     const v = data.reach;
@@ -202,7 +221,7 @@
     $("pay-rows").innerHTML = P.map(p => "<p style=\"margin:0 0 6px\"><b>" + (p.sats ? n(p.sats) + " sats" : "In kind") + "</b>" + (p.purpose ? " · " + esc(p.purpose) : "") + " · received " + esc(day(p.received_on)) +
       (p.renews_on ? " · renews " + esc(day(p.renews_on)) : "") +
       (p.usd_when_received != null ? ' <small class="muted">(about $' + n(p.usd_when_received) + " when received)</small>" : "") + "</p>").join("");
-    drawHero(); drawTiles(); drawSpent(); drawPosts(); draw(); drawSats();
+    drawHero(); drawTiles(); drawSpent(); drawVideos(); drawPosts(); draw(); drawSats();
     $("view").setAttribute("aria-busy", "false");
   }
 

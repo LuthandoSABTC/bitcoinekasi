@@ -5,6 +5,8 @@
 //    so a sponsor that lapses loses access straight away.
 //  * Families are shown by shack number, section and logo only (plus the wall's PUBLIC photo as header). Never names, phone numbers, PINs,
 //    notes, inspection notes or photos.
+//  * A partner can play the cleaning inspection videos of ITS OWN walls only (Luthando, 14 Dec 2026: proof of work).
+//    Never other walls' videos; never on the public dashboard.
 //  * A partner sees the Lightning address of the families on ITS OWN walls only (e.g. Aqua sees Avela's), so it can send
 //    them sats (Luthando, 9 Dec 2026). Never other families' addresses. An admin can hide one (owner page tick box).
 //  * Accounts are made by an admin (sponsor page in the admin app). The password is shown once.
@@ -13,7 +15,7 @@ const crypto = require("node:crypto");
 
 const SESSION_DAYS = 30;
 
-function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, readCookie, clientIp, audit, cookieSecure }) {
+function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, readCookie, clientIp, audit, cookieSecure, sendVideo }) {
   const COOKIE = cookieSecure ? "__Host-ps_partner" : "ps_partner";
   const attempts = new Map();
   const tooMany = ip => {
@@ -140,11 +142,17 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
     // The wall's public photo (the same one as on the public report) as this page's header picture.
     const photo = ownWalls.length ? db.prepare(`select w.id, s.shack_no from wall_photos w join shacks s on s.id = w.shack_id
         where w.shack_id in (${inList(ownWalls)}) order by s.shack_no limit 1`).get(...ownWalls) : null;
+    // Cleaning inspection videos of this partner's own walls (newest first): date, result and a link that only this partner can open.
+    const hasVideos = !!db.prepare("select 1 from sqlite_master where type = 'table' and name = 'inspection_videos'").get();
+    const videos = hasVideos ? db.prepare(`select v.id, v.seconds, i.inspected_on, ${hasClean ? "i.clean" : "null as clean"}, s.shack_no from inspection_videos v
+        join inspections i on i.id = v.inspection_id join shacks s on s.id = i.shack_id
+        where s.sponsor_id = ? and s.status <> 'removed' order by i.inspected_on desc, v.created_at desc limit 60`).all(u.sponsor_id)
+      .map(v => ({ id: v.id, shack_no: v.shack_no, inspected_on: v.inspected_on, clean: v.clean || null, seconds: v.seconds ?? null })) : [];
     const walls = db.prepare("select shack_no, area from shacks where sponsor_id = ? and status <> 'removed' order by shack_no").all(u.sponsor_id)
       .map(w => ({ shack_no: w.shack_no, section: (w.area || "").trim() || null }));
     return {
       sponsor: u.sponsor, link: u.slug, reach, payments, today, total_weeks: ls.total_weeks || 20, start_date: ls.start_date || null, families: rows,
-      walls, wall_photo: photo ? { src: "/api/public/wall-photo/" + photo.id + ".jpg", shack_no: photo.shack_no } : null,
+      walls, videos, wall_photo: photo ? { src: "/api/public/wall-photo/" + photo.id + ".jpg", shack_no: photo.shack_no } : null,
       spent: { to_family: paidOut, to_family_sats: paidOut.reduce((t, p) => t + p.sats, 0), wall_costs: wallCosts, wall_costs_sats: wallCosts.reduce((t, e) => t + e.sats, 0),
                received_sats: payments.reduce((t, p) => t + (p.sats || 0), 0), first_app_payday: firstPayday(), ...termOf(payments, today, ownOwners.length) },
       totals: { families: rows.length, lessons: rows.reduce((t, r) => t + r.lessons_done, 0), inspections: rows.reduce((t, r) => t + r.inspections, 0),
@@ -187,6 +195,14 @@ function init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, re
     if (!u) throw new Bad("Please sign in.", 401);
     if (!isPaid(u)) throw new Bad("This page is for paid partners. Please contact Bitcoin Ekasi.", 403);
     if (p === "/api/partner/progress" && method === "GET") return send(res, 200, progress(u));
+    // Play one cleaning inspection video, only if it is of this partner's own wall. Range requests are answered (phones need them).
+    const pv = p.match(/^\/api\/partner\/video\/([\w-]{8,64})$/);
+    if (pv && (method === "GET" || method === "HEAD")) {
+      const v = db.prepare(`select v.file, v.mime from inspection_videos v join inspections i on i.id = v.inspection_id join shacks s on s.id = i.shack_id
+          where v.id = ? and s.sponsor_id = ? and s.status <> 'removed'`).get(pv[1], u.sponsor_id);
+      if (!v) throw new Bad("Not found", 404);
+      return sendVideo(req, res, v.file, v.mime);
+    }
     throw new Bad("Not found", 404);
   }
 

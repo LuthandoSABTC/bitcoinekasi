@@ -819,7 +819,8 @@ const pay = payments.init({ db, audit, tx, Bad, readJson, send, checkPassword })
 const learn = learning.init({ db, audit, tx, Bad, readJson, send, hashPassword, checkPassword, sha256, readCookie, clientIp, currentUser,
   cookieSecure: COOKIE_SECURE, dataDir: require("node:path").dirname(DB_PATH), pay });
 const publicData = publicDash.init({ db, pay, learn, send, Bad });
-const partner = partnerView.init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, readCookie, clientIp, audit, cookieSecure: COOKIE_SECURE });
+const partner = partnerView.init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, readCookie, clientIp, audit, cookieSecure: COOKIE_SECURE,
+  sendVideo: (req, res, file, mime) => sendFileRange(req, res, photoPath(file), mime) });
 
 if (require.main === module) {
   pay.startTimers();

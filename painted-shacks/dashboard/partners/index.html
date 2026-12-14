@@ -91,6 +91,7 @@ details[open]>summary{margin-bottom:8px}
 .money td.r,.money th.r{white-space:nowrap}
 .money tfoot td{font-weight:600;border-bottom:0}
 .spent-h{margin:16px 0 4px;font-size:15px}
+.vid{display:block;width:100%;max-width:560px;max-height:70vh;border-radius:10px;background:#000;margin-top:4px}
 #s-balance{margin:14px 0 6px}
 .term{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;font-weight:600}
 .tbar{height:6px;border-radius:99px;background:var(--barbg);overflow:hidden;margin:6px 0 14px}.tbar i{display:block;height:100%;background:var(--ink2)}
@@ -137,6 +138,11 @@ details[open]>summary{margin-bottom:8px}
       <div id="s-balance" hidden></div>
       <h3 class="spent-h">Paid to the family</h3><div id="s-family"></div>
       <h3 class="spent-h">Costs for your wall</h3><div id="s-costs"></div>
+    </div>
+    <div class="card" id="vids" hidden style="margin-top:14px">
+      <h2>Cleaning check videos</h2>
+      <p class="muted" style="margin:0 0 6px">Each month an inspector records a short video of your wall, the shack and the yard. Open one to watch it. Only you see these.</p>
+      <ul class="posts" id="vid-list"></ul>
     </div>
     <div class="card" id="reach" hidden style="margin-top:14px">
       <h2>Your posts</h2>

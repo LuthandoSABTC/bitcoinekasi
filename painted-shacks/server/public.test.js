@@ -254,6 +254,22 @@ test("partner view: one private link and password per paid sponsor; families by 
   assert.equal((await call("GET", "/api/partner-links/view/fedi", undefined, pc)).status, 401, "a partner sign-in can't use the admin view");
   assert.equal((await call("GET", "/api/partner-links/view/fedi", undefined, "")).status, 401);
   assert.equal((await call("GET", "/api/partner-links/view/nobody")).status, 404);
+  // Cleaning inspection videos: a partner plays only its own walls' videos (Luthando, 14 Dec 2026).
+  fs.mkdirSync(path.join(app.PHOTO_DIR, "2026-12"), { recursive: true });
+  fs.writeFileSync(path.join(app.PHOTO_DIR, "2026-12", "vown.mp4"), Buffer.alloc(2000, 1));
+  fs.writeFileSync(path.join(app.PHOTO_DIR, "2026-12", "voth.mp4"), Buffer.alloc(2000, 2));
+  q("insert into inspections(id, shack_id, inspected_on, paint, logo, clean, result, video_count) values ('iv1','s1','2026-12-05','good','yes','yes','good',1), ('iv2','s2','2026-12-05','good','yes','no','good',1)").run();
+  q("insert into inspection_videos(id, inspection_id, file, mime, bytes, seconds) values ('vid-own-0001','iv1','2026-12/vown.mp4','video/mp4',2000,20), ('vid-other-001','iv2','2026-12/voth.mp4','video/mp4',2000,20)").run();
+  const dv = await (await call("GET", "/api/partner/progress", undefined, pc)).json();
+  assert.deepEqual(dv.videos.map(v => [v.id, v.shack_no, v.clean]), [["vid-own-0001", 7, "yes"]], "only videos of its own walls");
+  const own = await call("GET", "/api/partner/video/vid-own-0001", undefined, pc);
+  assert.equal(own.status, 200); assert.equal(own.headers.get("content-type"), "video/mp4"); assert.equal((await own.arrayBuffer()).byteLength, 2000);
+  const part = await fetch(appUrl + "/api/partner/video/vid-own-0001", { headers: { Cookie: pc, Range: "bytes=0-99" } });
+  assert.equal(part.status, 206, "phones ask for pieces");
+  assert.equal((await call("GET", "/api/partner/video/vid-other-001", undefined, pc)).status, 404, "never another wall's video");
+  assert.equal((await call("GET", "/api/partner/video/vid-own-0001", undefined, "")).status, 401);
+  const pub = await (await fetch(appUrl + "/api/public/dashboard")).text();
+  assert.ok(!pub.includes("vid-own-0001") && !pub.includes("/video/"), "never on the public dashboard");
 
   q("update sponsors set payment_status = 'lapsed' where id = 'spn1'").run();
   assert.equal((await call("GET", "/api/partner/progress", undefined, pc)).status, 403, "a lapsed sponsor loses access at once");
