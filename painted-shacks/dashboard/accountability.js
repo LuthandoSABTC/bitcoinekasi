@@ -75,9 +75,10 @@
       .map(([count, note, dw, useDraft]) => (count == null ? (useDraft ? { ...dw, draft: true } : null) : { ...dw, count, desc: note || dw.desc })).filter(w => w && w.count);
     // Logo groups, as Luthando set them (2 Dec 2026): paid partners, thank-you walls,
     // Bitcoin Ekasi, and every other logo. Each row shows how many walls and the logos as chips.
-    const THANKS = /^(adopting bitcoin|bitrefill|live from bitcoin beach|machankura|bitcoin beach)$/i;
+    // 14 Dec 2026 (Luthando): Human Rights Foundation and the Master shack are thank-you walls; Bitrefill moved to other logos for now.
+    const THANKS = /^(adopting bitcoin|live from bitcoin beach|machankura|bitcoin beach|human rights foundation|hrf|(the )?master[ -]?shack)$/i;
     const EKASI = /^(casper|caspei|mural)$/i; // graffiti Bitcoin Ekasi paid an artist to paint
-    const kindOf = s => (D.paidNames.some(r => r.test(s.name.trim())) || s.kind === "paid" ? "paid" : s.kind === "ekasi" || EKASI.test(s.name.trim()) ? "ekasi" : THANKS.test(s.name.trim()) ? "thanks" : "other");
+    const kindOf = s => (D.paidNames.some(r => r.test(s.name.trim())) || s.kind === "paid" ? "paid" : THANKS.test(s.name.trim()) ? "thanks" : s.kind === "ekasi" || EKASI.test(s.name.trim()) ? "ekasi" : "other");
     const GROUPS = [["paid", "Paid partners", "They pay in sats for their logo. This money pays the families."],
       ["thanks", "Thank-you walls", "Painted by the team to thank a project."],
       ["ekasi", "Bitcoin Ekasi", "Our own logo, and graffiti we paid an artist to paint."],
