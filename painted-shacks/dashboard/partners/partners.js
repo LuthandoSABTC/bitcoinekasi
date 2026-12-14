@@ -119,7 +119,7 @@
         P.map(p => "<tr><td>" + esc(day(p.paid_on)) + "</td><td>" + esc(what(p)) + '</td><td class="r">' + n(p.sats) + "</td></tr>").join("") +
         '</tbody><tfoot><tr><td colspan="2">Total paid to the family</td><td class="r">' + n(S.to_family_sats) + "</td></tr></tfoot></table></div>"
       : '<p class="muted" style="margin:0">No payout from the app yet.' + (S.first_app_payday ? " The first one is on " + esc(day(S.first_app_payday)) + "." : "") + "</p>";
-    $("s-family").innerHTML += '<p class="note" style="margin-top:6px">Each month the family earns 7,000 sats for each weekly lesson they finish, plus a data bonus, and only after passing that month\'s cleaning check. Before December 2026 families earned the same 7,000 sats a week by attending classes, recorded in the class register.</p>';
+    $("s-family").innerHTML += '<p class="note" style="margin-top:6px">Each month the family earns ' + n(S.per_month_sats || 30000) + ' sats, when they finish each week\'s lesson in the app and pass that month\'s cleaning check. Before December 2026 families were paid for attending classes, recorded in the class register.</p>';
     $("s-costs").innerHTML = C.length
       ? '<div class="tablewrap"><table class="money"><thead><tr><th>Date</th><th>What</th><th class="r">Sats</th></tr></thead><tbody>' +
         C.map(c => "<tr><td>" + esc(day(c.date)) + "</td><td>" + esc(c.what) + (c.proof ? " · " + ext(c.proof, "proof") : "") + '</td><td class="r">' + n(c.sats) + "</td></tr>").join("") +
