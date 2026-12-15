@@ -435,7 +435,9 @@ function drawVideo() {
        <button type="button" class="btn ghost small" id="again">Record again</button>`
     : `<button type="button" class="rec-btn" id="rec">${IC.vid}<span>Record video</span>
          <span class="muted" style="font-weight:400;font-size:13px">Walk around slowly: front, logo, side and yard</span></button>
-       <label class="alt">Camera not opening? Use the phone's camera app<input type="file" accept="video/*" capture="environment" id="pickvid"></label>`;
+       <label class="btn ghost" style="cursor:pointer;position:relative">Upload a video from the phone<input type="file" accept="video/*" class="pickvid" style="position:absolute;opacity:0;width:1px;height:1px"></label>
+       <span class="muted" style="font-size:13px">Any video of ${MAX_SECONDS} seconds or less.</span>
+       <label class="alt">Camera not opening? Use the phone's camera app<input type="file" accept="video/*" capture="environment" class="pickvid"></label>`;
   const start = async () => {
     const got = await recordVideo();
     if (got) await useVideo(got);
@@ -445,11 +447,12 @@ function drawVideo() {
     if (!confirm("Delete this video and record a new one?")) return;
     URL.revokeObjectURL(draft.video.url); draft.video = null; drawVideo(); start();
   });
-  $("#pickvid")?.addEventListener("change", async e => {
+  $$(".pickvid", box).forEach(inp => inp.addEventListener("change", async e => {
     const file = e.target.files[0]; if (!file) return;
     try { const got = await fromCameraApp(file); if (got) await useVideo(got); }
     catch (err) { busy(false); toast(err.message || "Could not use that video. Try again.", true); }
-  });
+    e.target.value = "";
+  }));
 }
 
 async function useVideo({blob, type, seconds}) {
@@ -532,7 +535,7 @@ function recordVideo() {
   });
 }
 
-// A video from the phone's own camera app is usually big: check the length and make it smaller here before saving.
+// A video from the phone (gallery or the phone's own camera app) is usually big: check the length and make it smaller here before saving.
 async function fromCameraApp(file) {
   if (!/^video\//.test(file.type || "video/")) throw new Error("That is not a video.");
   const url = URL.createObjectURL(file);
@@ -541,8 +544,8 @@ async function fromCameraApp(file) {
     v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
     await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(new Error("This phone can't open that video. Try recording in the app.")); });
     const dur = v.duration;
-    if (isFinite(dur) && dur > MAX_SECONDS + 5) throw new Error(`That video is ${Math.round(dur)} seconds. Record one of at most ${MAX_SECONDS} seconds.`);
-    const seconds = isFinite(dur) ? Math.round(dur) : null;
+    if (isFinite(dur) && dur > MAX_SECONDS + 0.9) throw new Error(`That video is ${Math.round(dur)} seconds long. Pick or record one of ${MAX_SECONDS} seconds or less.`);
+    const seconds = isFinite(dur) ? Math.max(1, Math.round(dur)) : null;
     const plainType = /quicktime/.test(file.type) ? "video/quicktime" : /webm/.test(file.type) ? "video/webm" : "video/mp4";
     const type = recType();
     if (file.size <= 4e6 || type === null || !HTMLCanvasElement.prototype.captureStream) {
@@ -565,7 +568,7 @@ async function fromCameraApp(file) {
       const draw = () => {
         g.drawImage(v, 0, 0, c.width, c.height);
         if (isFinite(dur)) busy(`Making the video smaller… ${Math.round(v.currentTime)} of ${Math.round(dur)} seconds`);
-        if (v.ended || v.currentTime >= MAX_SECONDS + 5) return ok();
+        if (v.ended || v.currentTime >= MAX_SECONDS + 1) return ok();
         requestAnimationFrame(draw);
       };
       v.onended = ok; draw();
