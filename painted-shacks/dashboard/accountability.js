@@ -109,12 +109,14 @@
 
     // Terms
     const bonus = pr.data_bonus_sats || 0;
-    $("t-pay").textContent = n(pr.sats_per_week) + " sats for each finished week" +
-      (bonus ? ", plus " + n(bonus) + " sats a month for mobile data once at least one week is done, up to " + n(pr.sats_per_week * pr.max_weeks + bonus) : ", up to " + n(pr.sats_per_week * pr.max_weeks)) +
-      " sats a month, paid over Lightning on the last Friday of the month." +
-      (pr.moved_paydays || []).map(m => " " + LONG[+m.period.slice(5) - 1] + " " + m.period.slice(0, 4) + " is paid on " +
+    // 16 Dec 2026 (Luthando, Hermann): the pay, spelled out. Sats only.
+    const wk = pr.sats_per_week, mx = pr.max_weeks, moved = (pr.moved_paydays || []).map(m => " " + LONG[+m.period.slice(5) - 1] + " " + m.period.slice(0, 4) + " is paid on " +
         ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][new Date(m.pay_date + "T12:00:00Z").getUTCDay()] + " " + day(m.pay_date) +
         (m.period.endsWith("-12") ? " instead, because of Christmas." : " instead.")).join("");
+    $("t-pay").innerHTML = "Sats, paid over Lightning:<ul class=\"pay\">" +
+      "<li><b>" + n(wk) + " sats for each week</b> they finish the lesson and quiz in the app, up to " + mx + " weeks: " + n(wk * mx) + " sats a month. Only when their home also passed its monthly cleaning check.</li>" +
+      (bonus ? "<li><b>Plus a " + n(bonus) + " sats data bonus</b> each month, for mobile data to do the lessons" + (bonus === 2000 ? " (4 SateNet data vouchers)" : "") + ", once they finish at least one week.</li>" : "") +
+      "<li><b>A full month is " + n(wk * mx + bonus) + " sats</b>, paid on the last Friday of the month." + esc(moved) + "</li></ul>";
     const signed = R.agreements_signed != null;
     $("toc-agree").innerHTML = signed ? "›" : SAMPLE; $("a-tag").hidden = signed;
     if (signed) { $("a-n").textContent = n(R.agreements_signed); $("a-t").textContent = (R.agreements_signed === 1 ? "household has" : "households have") + " signed this year's agreement"; }

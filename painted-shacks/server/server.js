@@ -178,12 +178,28 @@ function readJson(req) {
 }
 
 /* ------------------------------------------------------------------ routes */
+let lessonsPdf = null;   // the public lessons PDF, kept until a lesson changes
 async function handle(req, res) {
   const url = new URL(req.url, "http://x");
   const p = url.pathname.replace(/\/+$/, "");
   const method = req.method;
 
   // Public wall photo (report's Photos section). Only photos an admin chose for a shack; random id, never a family name.
+  // 16 Dec 2026 (Luthando, Hermann): the live lessons as a PDF, linked from the public report. Published lessons only, no quiz
+  // answers. Made again only when a lesson or picture changes.
+  if (p === "/api/public/lessons.pdf" && (method === "GET" || method === "HEAD")) {
+    const sig = JSON.stringify(db.prepare(`select count(*) n, max(updated_at) u, (select count(*) from lesson_pictures) pics
+        from lessons where status = 'published'`).get());
+    if (!lessonsPdf || lessonsPdf.sig !== sig) {
+      const lessons = db.prepare("select id, week_no, kind, title, body, source from lessons where status = 'published' order by week_no").all();
+      const picDir = process.env.LESSON_PIC_DIR || require("node:path").join(require("node:path").dirname(DB_PATH), "lesson-pictures");
+      const picFile = id => { const r = db.prepare("select file from lesson_pictures where id = ?").get(id); if (!r) return null;
+        const full = require("node:path").resolve(picDir, r.file); return full.startsWith(require("node:path").resolve(picDir) + require("node:path").sep) ? full : null; };
+      lessonsPdf = { sig, buf: require("./lessons-pdf.js").makeLessonsPdf(lessons, picFile) };
+    }
+    return send(res, 200, lessonsPdf.buf, { "Content-Type": "application/pdf", "Content-Disposition": 'inline; filename="painted-shacks-lessons.pdf"',
+      "Cache-Control": "public, max-age=300" });
+  }
   // Public sponsor logo picture (uploaded in admin), shown next to the logo name on the report.
   const lg = p.match(/^\/api\/public\/logo\/([\w-]{8,64})\.(png|jpg)$/);
   if (lg && (method === "GET" || method === "HEAD")) {

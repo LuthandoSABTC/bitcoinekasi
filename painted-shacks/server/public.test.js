@@ -344,3 +344,15 @@ test("sponsor logo picture: admin uploads PNG or JPEG; public pages get it by lo
   assert.equal((await fetch(appUrl + src)).status, 404);
   q("delete from shacks where id = 'shlg'").run();
 });
+
+test("public lessons PDF: published lessons only, no quiz", async () => {
+  q("insert into lessons(id, week_no, title, body, status) values ('lp1', 101, 'Live lesson title', '# Heading\n\nSome **bold** text.\n\n- a point', 'published'), ('lp2', 102, 'Secret draft title', 'Draft body', 'draft')").run();
+  q("insert into quiz_questions(id, lesson_id, question, choices, answer) values ('qp1', 'lp1', 'Quiz question here', '[\"Right answer\",\"b\"]', 0)").run();
+  const r = await fetch(appUrl + "/api/public/lessons.pdf");
+  assert.equal(r.status, 200); assert.equal(r.headers.get("content-type"), "application/pdf");
+  const t = Buffer.from(await r.arrayBuffer()).toString("latin1");
+  assert.ok(t.startsWith("%PDF-1.4") && t.trimEnd().endsWith("%%EOF"));
+  assert.ok(t.includes("(Live) Tj") && t.includes("(bold) Tj"));
+  assert.ok(!t.includes("Secret") && !t.includes("Quiz question") && !t.includes("Right answer"), "drafts and quizzes stay out");
+  q("delete from lessons where id in ('lp1', 'lp2')").run();
+});
