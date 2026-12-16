@@ -4,6 +4,7 @@ Mobile-friendly apps for the Bitcoin Ekasi Painted Shacks project:
 
 - **Admin app** (`/`): shacks, owners, sponsor logos, sponsor contacts, sponsor funding, inspection results, the accounts of inspectors, and **Lightning payouts** to shack owners.
 - **Inspector app** (`/inspect`): phone-first. Shacks to inspect (overdue first), a checklist with photos, works with no signal and uploads later. Inspectors never see payments, phone numbers or Lightning addresses.
+- **Public dashboard** (`/dashboard`): anyone can open it. Live totals from the three apps (shacks, lessons, inspections, sats paid, sponsor funding, opt-in tip addresses). Read-only; see "Public dashboard" below.
 - **Owner learning app** (`/learn`): phone-first, isiXhosa first (English switch). Owners sign in with their shack number and a PIN, read the weekly lesson, pass the quiz, and see the sats they earned this month and their payments.
 
 It runs entirely on our own server. No Supabase, no outside database, no npm packages.
@@ -15,9 +16,11 @@ phone / laptop ──HTTPS──> Caddy (web server, certificate)
                              ├── /        -> admin/ (the admin app)
                              ├── /inspect -> inspector/ (the inspector app, works offline)
                              ├── /learn   -> learn/ (the owner learning app)
+                             ├── /dashboard -> dashboard/ (public, reads /api/public/dashboard)
                              └── /api/*   -> Node.js server (127.0.0.1:3417)
                                                  ├── SQLite file /var/lib/painted-shacks/painted-shacks.db
                                                  └── inspection photos /var/lib/painted-shacks/photos/YYYY-MM/*.jpg
+                                                     (public wall photos in photos/public/*.jpg)
 nightly 01:30 -> database copy to /var/backups/painted-shacks (kept 30 days), new photos copied to /var/backups/painted-shacks/photos
 ```
 
@@ -34,6 +37,8 @@ nightly 01:30 -> database copy to /var/backups/painted-shacks (kept 30 days), ne
 | `server/payments.test.js` | Tests with a fake Blink and fake wallets: `node --test --disable-warning=ExperimentalWarning payments.test.js` |
 | `deploy/set-blink-key.sh` | Saves the Blink key on the server (root only) and tests it. |
 | `learn/` | The owner learning app: `index.html`, `lesson-render.js` (lesson text to phone pages, also used by the admin preview), `sw.js`. |
+| `admin/history.js` | Change record (Settings > Change record): who changed what, when, and what it was before. Read only; passwords, PINs and keys are never shown. |
+| `server/audit.test.js` | Tests for the change record: `node --test --disable-warning=ExperimentalWarning audit.test.js` |
 | `admin/learning.js` | Learning screens: owner progress, lesson editor and review, quiz settings, owner sign-in PINs. |
 | `server/learn.js` | Owner sign-in, lessons, quizzes (marked on the server), progress, finished weeks for payouts. |
 | `server/learn.test.js` | Tests: `node --test --disable-warning=ExperimentalWarning learn.test.js` |
@@ -44,13 +49,42 @@ nightly 01:30 -> database copy to /var/backups/painted-shacks (kept 30 days), ne
 
 Real data (owner Lightning addresses, sponsor contacts) is **not** kept in this public repo. Load it once through Settings > Import data file.
 
+## Public dashboard
+
+`dashboard/index.html` + `accountability.js` is the main page: **Painted Shacks Accountability**, in the format of the team's draft of 25 Nov 2026 (walls, family terms, learning, money in and out, partners, photos). Photos: one public wall photo per shack, chosen on the shack's page in admin (upload, or pick an inspection photo); shown by logo name only. The team fills in the rest in the admin app's **Public report** page (Funding → Costs and public report): signed agreements, the blank agreement link, costs and donations with proof links, walls waiting on payment or under review, the questions list and the draft note. Each sponsor's page has its video post and reach (the reach numbers show only to that paid partner after sign-in, never publicly); each sponsor payment can carry a public proof link. Until a part is filled in, the page keeps the draft's text and made-up numbers, marked SAMPLE or DRAFT 25 NOV (the list `D` at the top of `accountability.js`). Learning switches to real numbers once the first lesson is finished. `/dashboard/accountability/` forwards to it.
+
+### Partner view (paid sponsors only)
+
+Private partner pages (`dashboard/partners/`, `server/partner.js`): each paid sponsor has its own link, `/painted-shacks-paid-partner-<name>` (for example `-aqua`, `-casa`, `-fedi`), and a password, both made by an admin on the sponsor's page (Private partner link). `/dashboard/partners/` only asks people to use their link. They see each family's lessons finished and cleaning inspections passed, by shack number, section and logo only; plus the Lightning address of the families on that partner's own walls (with a Copy button) so it can send them sats; never names, phone numbers or PINs. Access works only while the sponsor's payment status is Paying, checked on every request. The public report shows only totals. Since 9 Dec 2026 (Luthando) owners' Lightning addresses are never public: only paid partners see them, on their private page, unless an admin unticks the box on the owner's page. Phone numbers stay in the admin app.
+
+
+The live view (`dashboard/live.html`) was removed on 4 Dec 2026; that address now sends visitors to the report. The report calls `GET /api/public/dashboard` every minute. That endpoint (`server/public.js`):
+
+- needs no sign-in and is read-only; it is worked out at most once a minute and kept in memory, so many visitors cost the server almost nothing;
+- returns only totals, dates and shack numbers. Never owner names, phone numbers, PINs, notes, inspection photos or payment details;
+- never shows an owner's Lightning address (paid partner pages only), and shows a sponsor payment only when "show publicly" is on;
+- groups shacks into sections of JCC Camp (Zinyoka, Asazani) by each shack's "Section" field. Admins set them in Shacks > **Sections**, many at once ("1-29" → Zinyoka). There they also set the place name and where each section is (paste the numbers or a link from Google Maps). 
+
+Tests: `node --test --disable-warning=ExperimentalWarning public.test.js`
+
+**On bitcoinekasi.com/painted-shacks (WordPress.com).** Two ways, nothing to change on the server:
+
+1. Link: a button or link to `https://shacks.bitcoinekasi.com/dashboard/` (works on every WordPress plan).
+2. Embed: a Custom HTML block with
+   `<iframe src="https://shacks.bitcoinekasi.com/dashboard/?embed=1" style="width:100%;height:2600px;border:0" title="Painted Shacks live dashboard" loading="lazy"></iframe>`
+   (`?embed=1` hides the dashboard's own top bar). WordPress.com only keeps iframes on plans that allow custom HTML/plugins. The server allows the page to be framed by bitcoinekasi.com and *.wordpress.com only; the admin, inspector and owner apps can never be framed.
+
+The apps' address is `shacks.bitcoinekasi.com` (DNS: an A record `shacks` → 89.125.10.8 at WordPress.com). The old address `89-125-10-8.sslip.io` keeps working too, so old links and signed-in phones don't break.
+
 ## Install or update on the server
 
 ```
 sudo -i
 curl -fsSL https://raw.githubusercontent.com/LuthandoSABTC/bitcoinekasi/main/painted-shacks/deploy/setup-server.sh -o setup-server.sh
-bash setup-server.sh 89-125-10-8.sslip.io
+bash setup-server.sh shacks.bitcoinekasi.com 89-125-10-8.sslip.io
 ```
+
+The first name is the main address. Names after it are older addresses that keep working the same way. The script stops if the main name doesn't point to the server yet (DNS not spread), so the HTTPS certificate isn't tried too early.
 
 Then create your admin account (the command prints a password once):
 
@@ -61,8 +95,8 @@ cd /opt/painted-shacks/server && sudo -u painted-shacks DB_PATH=/var/lib/painted
 ## Inspections
 
 - Add inspectors in the admin app under **Settings > Inspectors and admins**. It shows their password once.
-- Each shack is due for an inspection every 90 days (set `INSPECT_EVERY_DAYS` in the service file to change it). Never-inspected shacks count as overdue.
-- The checklist is Paint (good / fading / damaged), Logo visible from the road (yes / partly / no).
+- Each shack is due for an inspection every 30 days: 5 days before the end of the cleaning-check window in Payments > Settings (35 days). Set `INSPECT_EVERY_DAYS` in the service file to override it. Never-inspected shacks count as overdue.
+- The checklist is Paint (good / fading / damaged), Logo visible from the road (yes / partly / no), and Shack and yard clean (clean / needs tidying / dirty). Only "clean" passes the pay rule.
   Result: **Needs repaint** if paint is damaged or the logo is not visible, **Needs attention** if paint is fading or the logo is only partly visible, otherwise **Good**.
 - The newest inspection sets the shack's "Needs maintenance" flag and moves it between Painted and Needs repaint (other statuses are left alone).
 - On the phone, an inspection and its photos are saved in the browser (IndexedDB) first, then sent. Each one has an id made on the phone, so sending twice on bad signal stores it once.
@@ -91,7 +125,9 @@ cd /opt/painted-shacks/server && sudo -u painted-shacks DB_PATH=/var/lib/painted
 
 ## Payments (Lightning payouts to owners)
 
-- Owners earn 7,000 sats per finished week (lesson and quiz in the app), up to 28,000 sats a month. Change it under Payments > Settings.
+- Owners earn 7,000 sats per finished week (lesson and quiz in the app), up to 28,000 sats a month, plus a 2,000-sat monthly data bonus for anyone with at least one finished week (30,000 in all). Change it under Payments > Settings.
+- Monthly data bonus: owners who earned at least one week also get 2,000 sats on the same payment (enough for four SateNet data vouchers), so they can buy their own SateNet internet data (they pay bitcoinekasi@blink.sv over Lightning from their wallet). Set it, or 0 to switch it off, under Payments > Settings. The bonus is shown on each line and in the payouts CSV.
+- Learning sats are paid only when **both** are done: the lessons, and a passed cleaning check. The newest inspection of each of the owner's shacks in the 35 days before pay day must say "clean". The payout list shows each shack's check next to the owner. An admin can press **Pay anyway** with a written reason (saved with their name); the line still needs approval. Bonus and correction payments don't need a cleaning check.
 - Pay day is the **last Friday** of the month. Two days before, the server drafts that month's list (one line per active owner). Nothing is sent.
 - Weeks come from the learning app. An admin checks the weeks per owner, then presses **Approve and send** and types their password. Only then does the server pay.
 - Owners can use **any** Lightning address (Blink, Fedi, Aqua, Wallet of Satoshi, Phoenix, Coinos, ...). The server asks the owner's wallet for an invoice of the exact amount (LNURL-pay), checks the amount, and pays it from the Blink wallet. Bitcoin Ekasi pays the network fee.
