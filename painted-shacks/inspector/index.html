@@ -225,7 +225,7 @@ async function sync({quiet} = {}) {
     for (const item of queue) {
       try {
         if (!item.sent) {
-          await call("POST", "/api/inspections", {id: item.id, shack_id: item.shack_id, inspected_on: item.inspected_on,
+          await call("POST", "/api/inspections", {id: item.id, shack_id: item.shack_id, shack_no: item.shack_no, inspected_on: item.inspected_on,
             paint: item.paint, logo: item.logo, clean: item.clean ?? null, notes: item.notes, photo_count: item.photos.length, video_count: item.video ? 1 : 0});
           item.sent = true; item.error = null; await idb.put(item);
         }
@@ -262,12 +262,17 @@ async function sync({quiet} = {}) {
 let me = store.get("me");
 let shacks = store.get("shacks") || [];
 let mine = store.get("mine") || [];
+let kept = store.get("kept") || [];     // uploaded before, but the server no longer has them (e.g. the server was rebuilt)
 let fetchedAt = store.get("fetched_at");
 let rules = store.get("rules") || {every_days: 90};
 
 async function refreshFromServer() {
   try {
     const [s, m] = await Promise.all([call("GET", "/api/inspector/shacks"), call("GET", "/api/inspector/mine")]);
+    // Never let an emptier server wipe what this phone remembers. The server lists 120 days; stop at 110 so normal ageing isn't counted.
+    const from = new Date(Date.now() - 110 * 864e5).toISOString().slice(0, 10), have = new Set([...m, ...kept].map(x => x.id));
+    const gone = mine.filter(x => x.inspected_on >= from && !have.has(x.id));
+    if (gone.length) { kept = [...kept, ...gone]; store.set("kept", kept); }
     shacks = s.shacks; rules = s.rules; mine = m; fetchedAt = new Date().toISOString();
     store.set("shacks", shacks); store.set("rules", rules); store.set("mine", mine); store.set("fetched_at", fetchedAt);
     rerender();
@@ -625,18 +630,21 @@ pages.done = () => {
                 : '<div class="muted" style="font-size:13px">Waiting for signal to upload</div>'}
     </div>`;
   }).join("");
-  const sentList = mine.map(m => {
+  const row = m => {
     const [t, c] = RESULT[m.result];
     const ph = m.video_count ? (m.videos_received ? "video" : "video still sending")
       : m.photos_received < m.photo_count ? `${m.photos_received} of ${m.photo_count} photos` : `${m.photo_count} photo${m.photo_count === 1 ? "" : "s"}`;
     return `<div class="item"><span class="no">${pad(m.shack_no)}</span><div class="main"><b>${fmtDate(m.inspected_on)}</b><small>${ph} · uploaded${m.notes ? " · " + esc(m.notes) : ""}</small></div><span class="pill ${c}">${t}</span></div>`;
-  }).join("");
+  };
+  const sentList = mine.map(row).join(""), keptList = kept.map(row).join("");
   shell("done", `
     <div class="top"><img src="logo.png" alt=""><div><div class="k">My inspections</div><h1>Done</h1></div></div>
     ${queueBanner()}
     ${pend ? `<div class="sect"><span>On this phone</span><span>${queue.length}</span></div>${pend}` : ""}
     <div class="sect"><span>Uploaded</span><span>${mine.length}</span></div>
-    <div class="list">${sentList || '<div class="empty">Nothing uploaded in the last 4 months.</div>'}</div>`);
+    <div class="list">${sentList || '<div class="empty">Nothing uploaded in the last 4 months.</div>'}</div>
+    ${keptList ? `<div class="sect"><span>Remembered by this phone only</span><span>${kept.length}</span></div>
+      <div class="note">These were uploaded before, but are not on the server any more. Show this list to the admin.</div><div class="list">${keptList}</div>` : ""}`);
   window.addEventListener("hashchange", () => urls.forEach(u => URL.revokeObjectURL(u)), {once: true});
   bindSend();
   $$("[data-drop]").forEach(b => b.addEventListener("click", async () => {

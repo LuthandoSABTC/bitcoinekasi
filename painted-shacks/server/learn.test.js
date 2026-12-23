@@ -418,3 +418,13 @@ test("Week 3 opens on Monday 14 Dec (SA time) for an owner who did Week 1 and We
     for (const m of madeLessons) Array.isArray(m) ? q("update lessons set status = ? where id = ?").run(m[1], m[0]) : q("delete from lessons where id = ?").run(m);
   }
 });
+
+// A broken service worker fails silently on phones: the app then never opens offline.
+test("the offline files of the owner and inspector apps start", () => {
+  const vm = require("node:vm"), fs = require("node:fs"), path = require("node:path");
+  for (const f of ["learn/sw.js", "inspector/sw.js"]) {
+    const events = [];
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", f), "utf8"), { self: { addEventListener: n => events.push(n) }, URL });
+    assert.deepEqual(events.sort(), ["activate", "fetch", "install"], f);
+  }
+});

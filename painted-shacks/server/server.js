@@ -609,6 +609,9 @@ async function inspectorRoutes(req, res, p, method, user, url) {
     if (!/^[\w-]{8,64}$/.test(id)) throw new Bad("Missing inspection id");
     const existing = db.prepare("select * from inspections where id = ?").get(id);
     if (existing) return send(res, 200, existing);     // already received (sent twice on bad signal)
+    // After a server rebuild shacks have new ids; an inspection still waiting on a phone is matched by its shack number instead.
+    if (!db.prepare("select 1 from shacks where id = ?").get(String(b.shack_id || "")) && Number.isInteger(b.shack_no))
+      b.shack_id = db.prepare("select id from shacks where shack_no = ? and status <> 'removed'").get(b.shack_no)?.id;
     if (!db.prepare("select 1 from shacks where id = ?").get(String(b.shack_id || ""))) throw new Bad("That shack no longer exists. Ask the admin.", 404);
     if (!PAINT.includes(b.paint) || !LOGO.includes(b.logo)) throw new Bad("Please answer both checks.");
     // Older copies of the app on a phone don't ask about cleaning yet: those inspections are saved without it.

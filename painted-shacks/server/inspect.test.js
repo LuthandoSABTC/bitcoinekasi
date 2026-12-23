@@ -106,3 +106,14 @@ test("old photo inspections still work and keep their photos", async () => {
   r = await fetch(appUrl + "/api/photos/pho0000001", { headers: { Cookie: ins } });
   assert.equal(r.status, 200);
 });
+
+// After a server rebuild every shack has a new id, but phones still hold inspections saved with the old one.
+test("an inspection saved before a server rebuild is matched by its shack number", async () => {
+  const ins = await signIn("i@x.co", "insp-password-1");
+  const b = { inspected_on: day(), paint: "good", logo: "yes", clean: "yes", photo_count: 0, video_count: 1 };
+  let r = await json(ins, "POST", "/api/inspections", { ...b, id: "rebuild0001", shack_id: "oldserver-id", shack_no: 1 });
+  assert.equal(r.status, 201, await r.clone().text());
+  assert.equal((await r.json()).shack_id, "shack0001");
+  r = await json(ins, "POST", "/api/inspections", { ...b, id: "rebuild0002", shack_id: "oldserver-id", shack_no: 999 });
+  assert.equal(r.status, 404);
+});
