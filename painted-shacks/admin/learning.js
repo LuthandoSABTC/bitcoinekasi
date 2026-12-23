@@ -74,15 +74,62 @@
     if (DEMO) return preview();
     if (params.get("t")) tab = params.get("t");
     shell("learning", `<div class="head"><div><h1>Learning</h1><p class="sub">Loading…</p></div></div>`);
-    const tabs = [["progress", "Owner progress"], ["lessons", "Lessons"], ["vouchers", "Data vouchers"], ["settings", "Quiz settings"]];
+    const tabs = [["progress", "Owner progress"], ["lessons", "Lessons"], ["vouchers", "Data vouchers"], ["settings", "Quiz settings"], ["restore", "Restore"]];
     const tabBar = `<div class="chips" style="margin-bottom:16px" role="tablist">${tabs.map(([k, l]) => `<a class="chip" href="#/learning?t=${k}" role="tab" aria-pressed="${tab === k}" style="text-decoration:none">${l}</a>`).join("")}</div>`;
     try {
       if (tab === "lessons") return await lessonsTab(tabBar);
       if (tab === "settings") return await settingsTab(tabBar);
       if (tab === "vouchers") return await vouchersTab(tabBar);
+      if (tab === "restore") return await restoreTab(tabBar);
       return await progressTab(tabBar);
     } catch (err) { $("#main").innerHTML = `<div class="card"><p class="note">${esc(friendlyError(err))}</p></div>`; }
   };
+
+  // Records from before the server was lost (server/restore.js): approve what owners' phones sent, or type in from screenshots.
+  async function restoreTab(tabBar) {
+    const [d, pr] = await Promise.all([call("GET", "/api/restore"), call("GET", "/api/learn-admin/progress")]);
+    const label = o => `${o.shacks.length ? "Shack " + o.shacks.join(", ") : "No shack"} · ${o.name || "Name not added yet"}`;
+    const owners = pr.owners.filter(o => o.active).sort((a, b) => (a.shacks[0] ?? 999) - (b.shacks[0] ?? 999));
+    const by = new Map(); d.claims.forEach(c => { if (!by.has(c.owner_id)) by.set(c.owner_id, []); by.get(c.owner_id).push(c); });
+    const pick = (name, text, opts) => `<label class="fld">${text}<select name="${name}" required><option value="">Choose…</option>${opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>`;
+    $("#main").innerHTML = `
+      <div class="head"><div><h1>Learning</h1><p class="sub">Bring back records from before the server was lost. They keep their original date and always show as restored.</p></div></div>
+      ${tabBar}
+      <div class="card" style="margin-bottom:16px"><h2>Sent by owners' phones</h2>
+        <p class="muted" style="margin:0">When an owner signs in, their phone sends the finished weeks it remembers. Nothing counts for a payout until you approve it here.</p>
+        ${by.size ? `<div class="list">${[...by].map(([id, list]) => `<div class="item"><div class="main"><b>Shack ${esc(list[0].shacks || "?")} · ${esc(list[0].name || "Name not added yet")}</b>
+            <small>${list.map(c => `Week ${c.week_no}: ${fmtDate(c.completed_on)}${c.total ? ` (${c.score}/${c.total})` : ""}`).join(" · ")}</small></div>
+          <div class="end"><button class="btn small" type="button" data-claim="approve" data-owner="${esc(id)}">Approve</button> <button class="btn danger small" type="button" data-claim="reject" data-owner="${esc(id)}">Refuse</button></div></div>`).join("")}</div>`
+          : '<p class="muted" style="margin:0">Nothing waiting.</p>'}</div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:start">
+        <form class="card f" id="rweek"><h2>Add a finished week</h2><p class="muted" style="margin:0">From an owner's screenshot or a WhatsApp progress message.</p>
+          <label class="fld">Owner<select name="owner_id" required><option value="">Choose…</option>${owners.map(o => `<option value="${esc(o.owner_id)}">${esc(label(o))}</option>`).join("")}</select></label>
+          <label class="fld">Week number<input type="number" name="week_no" min="1" max="${pr.total_weeks}" required></label>
+          <label class="fld">Date finished<input type="date" name="completed_on" max="${pr.today}" required></label>
+          <div class="actions"><button class="btn" type="submit">Add week</button></div></form>
+        <form class="card f" id="rinsp"><h2>Add an inspection</h2><p class="muted" style="margin:0">From the inspector's screenshot. If the inspector can send it from the phone, use that instead.</p>
+          <label class="fld">Shack number<input type="number" name="shack_no" min="1" required></label>
+          <label class="fld">Date inspected<input type="date" name="inspected_on" max="${pr.today}" required></label>
+          ${pick("paint", "Paint", [["good", "Good"], ["fading", "Fading"], ["damaged", "Damaged"]])}
+          ${pick("logo", "Logo visible from the road", [["yes", "Yes"], ["partly", "Partly"], ["no", "No"]])}
+          ${pick("clean", "Shack and yard clean", [["yes", "Clean"], ["partly", "Needs tidying"], ["no", "Dirty"]])}
+          <label class="fld">Notes<input name="notes" maxlength="2000"></label>
+          <div class="actions"><button class="btn" type="submit">Add inspection</button></div></form></div>
+      <p class="muted" style="margin-top:16px">Restored so far: ${d.weeks} finished week${d.weeks === 1 ? "" : "s"} and ${d.inspections} inspection${d.inspections === 1 ? "" : "s"}.</p>`;
+    document.querySelectorAll("[data-claim]").forEach(b => b.addEventListener("click", async () => {
+      const act = b.dataset.claim, items = by.get(b.dataset.owner).map(c => ({ owner_id: c.owner_id, week_no: c.week_no }));
+      if (act === "reject" && !confirm("Refuse these weeks? They won't count for this owner.")) return;
+      b.disabled = true;
+      try { await call("POST", "/api/restore/claims", { action: act, items }); toast(act === "approve" ? "Approved" : "Refused"); route(); }
+      catch (err) { b.disabled = false; toast(friendlyError(err), true); }
+    }));
+    for (const [id, url] of [["#rweek", "/api/restore/weeks"], ["#rinsp", "/api/restore/inspections"]])
+      $(id).addEventListener("submit", async e => {
+        e.preventDefault(); const btn = e.target.querySelector("button"); btn.disabled = true;
+        try { await call("POST", url, Object.fromEntries(new FormData(e.target))); toast("Added"); if (id === "#rinsp") await db.loadAll(); route(); }
+        catch (err) { btn.disabled = false; toast(friendlyError(err), true); }
+      });
+  }
 
   // SateNet data vouchers: the stock owners buy from in the owner app, and who got which one.
   async function vouchersTab(tabBar) {
@@ -498,7 +545,7 @@
               ${w.state === "ready" ? ' <span class="pill p-or">Open now</span>' : w.state === "wait" ? ` <span class="pill">Opens ${fmtDate(w.opens_on)}</span>` : w.state === "soon" ? ' <span class="pill">Not live</span>' : ""}</td>
             <td>${w.read_done_at ? "✓ " + esc(when(w.read_done_at)) : w.opened_at ? '<span class="muted">Opened</span>' : '<span class="muted">—</span>'}</td>
             <td class="r num">${w.attempts || ""}${w.best_score != null && !w.completed_on ? ` <span class="muted">(best ${w.best_score})</span>` : ""}</td>
-            <td>${w.completed_on ? `<span class="pill p-good">✓ ${fmtDate(w.completed_on)} · ${w.score}/${w.total}</span>` : ""}</td>
+            <td>${w.completed_on ? `<span class="pill p-good">✓ ${fmtDate(w.completed_on)}${w.total ? ` · ${w.score}/${w.total}` : ""}</span>${w.restored_from ? ' <span class="pill">Restored</span>' : ""}` : ""}</td>
             <td>${w.pay_period ? esc(monthLabel(w.pay_period)) : ""}</td></tr>`).join("")}
         </tbody></table></div>
         ${done.length ? "" : '<p class="muted" style="margin:0">No weeks finished yet.</p>'}`;

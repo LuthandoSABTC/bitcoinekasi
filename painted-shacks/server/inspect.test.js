@@ -117,3 +117,20 @@ test("an inspection saved before a server rebuild is matched by its shack number
   r = await json(ins, "POST", "/api/inspections", { ...b, id: "rebuild0002", shack_id: "oldserver-id", shack_no: 999 });
   assert.equal(r.status, 404);
 });
+
+test("inspections a phone remembers come back once, on their own date, marked restored, and count for the cleaning rule", async () => {
+  const ins = await signIn("i@x.co", "insp-password-1"), adm = await signIn("a@x.co", "admin-password-1");
+  const q = sql => app.db.prepare(sql), on = new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10);
+  q("insert into owners(id, full_name) values ('owner0007','Thandi')").run();
+  q("insert into shacks(id, shack_no, owner_id) values ('shack0007', 7, 'owner0007')").run();
+  const item = { id: "keptinsp01", shack_no: 7, inspected_on: on, paint: "good", logo: "yes", notes: "ok" };
+  assert.equal((await json(ins, "POST", "/api/inspector/restore", { items: [item] })).status, 400, "the cleaning answer is needed");
+  assert.deepEqual(await (await json(ins, "POST", "/api/inspector/restore", { items: [{ ...item, clean: "yes" }] })).json(), { added: 1, already: 0 });
+  assert.deepEqual(await (await json(ins, "POST", "/api/inspector/restore", { items: [{ ...item, clean: "yes" }] })).json(), { added: 0, already: 1 });
+  const r = q("select * from inspections where id = 'keptinsp01'").get();
+  assert.deepEqual([r.inspected_on, r.created_at.slice(0, 10), r.restored_from, r.restored_by], [on, on, "phone", "Insp"]);
+  const c = app.pay.cleanStatus("owner0007", new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 7));
+  assert.equal(c.shacks[0].video, "restored"); assert.equal(c.shacks[0].restored, true);
+  assert.equal((await json(adm, "POST", "/api/restore/inspections", { ...item, id: undefined, clean: "yes" })).status, 409, "same shack, same day");
+  assert.equal((await json(ins, "GET", "/api/restore")).status, 403, "admins only");
+});

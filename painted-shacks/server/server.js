@@ -277,6 +277,7 @@ async function handle(req, res) {
 
   // Lessons, quizzes and each owner's learning progress (server/learn.js).
   if (await learn.adminRoutes(req, res, p, method, user, url)) return;
+  if (await restore.adminRoutes(req, res, p, method, user)) return;
 
   // Public wall photos (one per shack): list, upload a JPEG, pick an inspection photo, or remove.
   if (await wallPhotoRoutes(req, res, p, method)) return;
@@ -594,13 +595,16 @@ async function inspectorRoutes(req, res, p, method, user, url) {
 
   // My own inspections (last 120 days).
   if (p === "/api/inspector/mine" && method === "GET") {
-    const rows = db.prepare(`select i.id, i.shack_id, s.shack_no, i.inspected_on, i.paint, i.logo, i.result, i.notes, i.photo_count, i.video_count,
+    const rows = db.prepare(`select i.id, i.shack_id, s.shack_no, i.inspected_on, i.paint, i.logo, i.result, i.notes, i.photo_count, i.video_count, i.restored_from,
                                (select count(*) from inspection_photos where inspection_id = i.id) as photos_received,
                                (select count(*) from inspection_videos where inspection_id = i.id) as videos_received
                              from inspections i join shacks s on s.id = i.shack_id
                              where i.inspector_id = ? and i.inspected_on >= ? order by i.inspected_on desc, i.created_at desc`).all(user.id, addDays(today(), -120));
     return send(res, 200, rows);
   }
+
+  // After a server was lost: inspections this phone uploaded before and still remembers.
+  if (p === "/api/inspector/restore" && method === "POST") { await restore.inspectorRoute(req, res, user); return true; }
 
   // Save an inspection (sent from the phone, maybe hours after it was filled in).
   if (p === "/api/inspections" && method === "POST") {
@@ -839,8 +843,10 @@ function importSeed(d, user) {
 
 /* ------------------------------------------------------------------ start */
 const pay = payments.init({ db, audit, tx, Bad, readJson, send, checkPassword });
-const learn = learning.init({ db, audit, tx, Bad, readJson, send, hashPassword, checkPassword, sha256, readCookie, clientIp, currentUser,
+const learn = learning.init({ restore: () => restore, db, audit, tx, Bad, readJson, send, hashPassword, checkPassword, sha256, readCookie, clientIp, currentUser,
   cookieSecure: COOKIE_SECURE, dataDir: require("node:path").dirname(DB_PATH), pay });
+const restore = require("./restore").init({ db, audit, tx, Bad, readJson, send, today, addDays, resultOf, applyLatestInspection,
+  checks: { PAINT, LOGO, CLEAN }, learn, pay });
 const publicData = publicDash.init({ db, pay, learn, send, Bad });
 const partner = partnerView.init({ db, send, Bad, readJson, hashPassword, checkPassword, sha256, readCookie, clientIp, audit, cookieSecure: COOKIE_SECURE,
   sendVideo: (req, res, file, mime) => sendFileRange(req, res, photoPath(file), mime) });

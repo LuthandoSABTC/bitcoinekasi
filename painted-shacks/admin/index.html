@@ -609,6 +609,7 @@ function inspectionHistory(s) {
       return `<div class="insp" style="border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${fmtDate(i.inspected_on)}</b><span class="pill ${RESULT[i.result][1]}">${RESULT[i.result][0]}</span>
           <span class="muted" style="font-size:13px">by ${esc(i.inspector_name || "unknown")}</span>
+          ${i.restored_from ? `<span class="pill" title="Brought back after the server was lost in December 2026">Restored ${i.restored_from === "phone" ? "from the inspector's phone" : "by hand"}, video lost</span>` : ""}
           <button class="btn danger small" type="button" data-del-insp="${esc(i.id)}" style="margin-left:auto">Delete</button></div>
         <div class="muted" style="font-size:14px">Paint: <b>${ANSWER[i.paint]}</b> · Logo visible: <b>${ANSWER[i.logo]}</b> · Clean: <b>${i.clean ? {yes: "Clean", partly: "Needs tidying", no: "Dirty"}[i.clean] : "not checked"}</b></div>
         ${i.notes ? `<div style="font-size:14px">${esc(i.notes)}</div>` : ""}

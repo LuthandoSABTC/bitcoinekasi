@@ -241,6 +241,8 @@ async function sync({quiet} = {}) {
         await idb.del(item.id); sent++;
       } catch (e) {
         if (e instanceof Offline || e instanceof SignedOut) throw e;
+        // A rebuilt server doesn't know an inspection whose first part went to the old one: send all of it again next time.
+        if (e.status === 404 && item.sent) { item.sent = false; item.photos.forEach(p => { p.sent = false; }); if (item.video) item.video.sent = false; }
         item.error = e.message; await idb.put(item);   // this one has a problem; keep it and try the next one
         problem = e.message;
       }
@@ -270,9 +272,11 @@ async function refreshFromServer() {
   try {
     const [s, m] = await Promise.all([call("GET", "/api/inspector/shacks"), call("GET", "/api/inspector/mine")]);
     // Never let an emptier server wipe what this phone remembers. The server lists 120 days; stop at 110 so normal ageing isn't counted.
-    const from = new Date(Date.now() - 110 * 864e5).toISOString().slice(0, 10), have = new Set([...m, ...kept].map(x => x.id));
+    const from = new Date(Date.now() - 110 * 864e5).toISOString().slice(0, 10), have = new Set([...m, ...kept, ...queue].map(x => x.id));
     const gone = mine.filter(x => x.inspected_on >= from && !have.has(x.id));
     if (gone.length) { kept = [...kept, ...gone]; store.set("kept", kept); }
+    const back = new Set(m.map(x => x.id));
+    if (kept.some(x => back.has(x.id))) { kept = kept.filter(x => !back.has(x.id)); store.set("kept", kept); }
     shacks = s.shacks; rules = s.rules; mine = m; fetchedAt = new Date().toISOString();
     store.set("shacks", shacks); store.set("rules", rules); store.set("mine", mine); store.set("fetched_at", fetchedAt);
     rerender();
@@ -632,11 +636,13 @@ pages.done = () => {
   }).join("");
   const row = m => {
     const [t, c] = RESULT[m.result];
-    const ph = m.video_count ? (m.videos_received ? "video" : "video still sending")
+    const ph = m.restored_from ? "restored, no video" : m.video_count ? (m.videos_received ? "video" : "video still sending")
       : m.photos_received < m.photo_count ? `${m.photos_received} of ${m.photo_count} photos` : `${m.photo_count} photo${m.photo_count === 1 ? "" : "s"}`;
     return `<div class="item"><span class="no">${pad(m.shack_no)}</span><div class="main"><b>${fmtDate(m.inspected_on)}</b><small>${ph} · uploaded${m.notes ? " · " + esc(m.notes) : ""}</small></div><span class="pill ${c}">${t}</span></div>`;
   };
-  const sentList = mine.map(row).join(""), keptList = kept.map(row).join("");
+  const sentList = mine.map(row).join(""), keptList = kept.map(k => `<div class="card" style="gap:8px;grid-template-columns:minmax(0,1fr)"><div class="list">${row(k)}</div>
+    <div class="lbl">Was the shack and yard clean that day?</div><div class="seg" style="font-size:14px">${Q[2][2].map(([v, t, c]) =>
+      `<input type="radio" name="kc-${esc(k.id)}" data-kc="${esc(k.id)}" id="kc-${esc(k.id)}-${v}" value="${v}" ${k.clean === v ? "checked" : ""}><label class="${c}" for="kc-${esc(k.id)}-${v}">${t}</label>`).join("")}</div></div>`).join("");
   shell("done", `
     <div class="top"><img src="logo.png" alt=""><div><div class="k">My inspections</div><h1>Done</h1></div></div>
     ${queueBanner()}
@@ -644,9 +650,21 @@ pages.done = () => {
     <div class="sect"><span>Uploaded</span><span>${mine.length}</span></div>
     <div class="list">${sentList || '<div class="empty">Nothing uploaded in the last 4 months.</div>'}</div>
     ${keptList ? `<div class="sect"><span>Remembered by this phone only</span><span>${kept.length}</span></div>
-      <div class="note">These were uploaded before, but are not on the server any more. Show this list to the admin.</div><div class="list">${keptList}</div>` : ""}`);
+      <div class="note">You uploaded these before the server was lost. The phone did not keep the cleaning answer, so tap it for each one you are sure about, then send. Leave out any you can't remember.</div>
+      ${keptList}<button class="btn wide" id="restore">Send to the server</button>` : ""}`);
   window.addEventListener("hashchange", () => urls.forEach(u => URL.revokeObjectURL(u)), {once: true});
   bindSend();
+  $$("[data-kc]").forEach(r => r.addEventListener("change", () => { kept.find(k => k.id === r.dataset.kc).clean = r.value; store.set("kept", kept); }));
+  $("#restore")?.addEventListener("click", async e => {
+    const items = kept.filter(k => k.clean);
+    if (!items.length) return toast("Tap the cleaning answer first.", true);
+    e.target.disabled = true;
+    try {
+      const r = await call("POST", "/api/inspector/restore", {items: items.map(({id, shack_no, inspected_on, paint, logo, clean, notes}) => ({id, shack_no, inspected_on, paint, logo, clean, notes}))});
+      const sent = new Set(items.map(i => i.id)); kept = kept.filter(k => !sent.has(k.id)); store.set("kept", kept);
+      toast(`${r.added} restored${r.already ? `, ${r.already} already there` : ""}`); await refreshFromServer(); route();
+    } catch (err) { e.target.disabled = false; toast(err instanceof Offline ? "No signal. Try again later." : err.message, true); }
+  });
   $$("[data-drop]").forEach(b => b.addEventListener("click", async () => {
     if (!confirm("Delete this inspection from the phone? It has not reached the server.")) return;
     await idb.del(b.dataset.drop); await loadQueue(); route();

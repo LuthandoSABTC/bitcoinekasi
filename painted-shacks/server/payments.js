@@ -76,6 +76,7 @@ function init(ctx) {
      the newest inspection of each of their shacks in the window before pay day must say "clean".
      From 15 Dec 2026 that inspection must also have its video on the server (Luthando 2026-12-14): a video still
      uploading from the inspector's phone, or missing, means wait. Older photo inspections count as before.
+     An inspection brought back after the server was lost (server/restore.js) counts without its video, and says "Restored".
      An admin can still pay a line anyway, with a written reason (kept on the payment and in the audit log). */
   const CLEAN_WORD = { yes: "Clean", partly: "Needs tidying", no: "Dirty" };
   const VIDEO_FROM = "2026-12-15";   // inspections saved from this day (UTC) need a video
@@ -83,12 +84,12 @@ function init(ctx) {
     const s = settings();
     const to = payDay(period), from = addDays(to, -s.clean_window_days);
     const shacks = db.prepare("select id, shack_no from shacks where owner_id = ? and status <> 'removed' order by shack_no").all(ownerId).map(sh => {
-      const i = db.prepare(`select id, inspected_on, clean, video_count, created_at,
+      const i = db.prepare(`select id, inspected_on, clean, video_count, created_at, restored_from,
                               (select count(*) from inspection_videos v where v.inspection_id = inspections.id) as videos_received
                             from inspections where shack_id = ? and inspected_on between ? and ?
                             order by inspected_on desc, created_at desc limit 1`).get(sh.id, from, to);
-      return { shack_id: sh.id, shack_no: sh.shack_no, inspection_id: i?.id || null, inspected_on: i?.inspected_on || null, clean: i?.clean || null,
-               video: !i ? null : i.videos_received ? "received" : i.video_count ? "uploading" : i.created_at >= VIDEO_FROM ? "missing" : "not_needed" };
+      return { shack_id: sh.id, shack_no: sh.shack_no, inspection_id: i?.id || null, inspected_on: i?.inspected_on || null, clean: i?.clean || null, restored: !!i?.restored_from,
+               video: !i ? null : i.videos_received ? "received" : i.restored_from ? "restored" : i.video_count ? "uploading" : i.created_at >= VIDEO_FROM ? "missing" : "not_needed" };
     });
     const bad = shacks.find(x => x.clean !== "yes" || x.video === "uploading" || x.video === "missing");
     const why = !shacks.length ? "No shack linked to this owner"

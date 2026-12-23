@@ -158,7 +158,7 @@
     const cleanCell = l => {
       if (!l.clean) return '<span class="muted" style="font-size:12px">Not needed</span>';
       const c = l.clean;
-      const rows = c.shacks.map(x => `<div style="font-size:12px;white-space:nowrap"><a href="#/shack/${esc(x.shack_id)}">#${esc(x.shack_no)}</a> ${x.inspected_on ? `${fmtDate(x.inspected_on)} ${x.clean ? `<span class="pill ${CW[x.clean][1]}">${CW[x.clean][0]}</span>` : '<span class="pill">No cleaning check</span>'}` : '<span class="pill p-bad">Not inspected</span>'}</div>`).join("") || '<div style="font-size:12px;color:var(--bad)">No shack linked</div>';
+      const rows = c.shacks.map(x => `<div style="font-size:12px;white-space:nowrap"><a href="#/shack/${esc(x.shack_id)}">#${esc(x.shack_no)}</a> ${x.inspected_on ? `${fmtDate(x.inspected_on)} ${x.clean ? `<span class="pill ${CW[x.clean][1]}">${CW[x.clean][0]}</span>` : '<span class="pill">No cleaning check</span>'}${x.restored ? ' <span class="pill">Restored</span>' : ""}` : '<span class="pill p-bad">Not inspected</span>'}</div>`).join("") || '<div style="font-size:12px;color:var(--bad)">No shack linked</div>';
       const over = c.overridden ? `<div style="font-size:12px;color:var(--warn);max-width:220px">Paid anyway by ${esc(l.clean_override_by || "admin")}: ${esc(l.clean_override_note)}${l.status === "pending" ? ` <a href="#" data-unover="${esc(l.id)}">undo</a>` : ""}</div>` : "";
       const btn = !c.ok && !c.overridden && c.required && l.status === "pending" && l.amount_sats > 0 ? `<button class="btn ghost small" data-over="${esc(l.id)}" data-who="${esc(l.owner_name || "this owner")}" style="margin-top:4px">Pay anyway</button>` : "";
       return rows + over + btn;

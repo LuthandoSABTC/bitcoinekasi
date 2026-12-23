@@ -428,3 +428,24 @@ test("the offline files of the owner and inspector apps start", () => {
     assert.deepEqual(events.sort(), ["activate", "fetch", "install"], f);
   }
 });
+
+test("finished weeks from a phone wait for an admin, keep their date, and then count for that month", async () => {
+  q("insert into owners(id, full_name) values ('own00077','Lona')").run();
+  q("insert into shacks(id, shack_no, owner_id) values ('shk00077', 77, 'own00077')").run();
+  const pin = (await api("admin", "POST", "/api/owners/own00077/app-pin", {})).data.pin;
+  assert.equal((await api("owner9", "POST", "/api/learn/login", { who: "77", pin })).status, 200);
+  const on = new Date(Date.now() + 2 * 3600e3 - 3 * 864e5).toISOString().slice(0, 10);
+  const weeks = [{ week_no: 1, completed_on: on, score: 4, total: 4 }, { week_no: 2, completed_on: on, score: 3, total: 4 }];
+  assert.equal((await api("owner9", "POST", "/api/learn/restore", { weeks: [{ week_no: 1, completed_on: "2999-01-01" }] })).status, 400);
+  assert.deepEqual((await api("owner9", "POST", "/api/learn/restore", { weeks })).data, { waiting: 2, added: 2 });
+  assert.deepEqual((await api("owner9", "POST", "/api/learn/restore", { weeks })).data, { waiting: 2, added: 0 });
+  assert.equal(q("select count(*) n from lesson_completions where owner_id = 'own00077'").get().n, 0, "a claim alone never counts");
+  assert.equal((await api("insp", "GET", "/api/restore")).status, 403);
+  const c = (await api("admin", "GET", "/api/restore")).data.claims; assert.equal(c.length, 2);
+  assert.equal((await api("admin", "POST", "/api/restore/claims", { action: "approve", items: [c[0]] })).status, 200);
+  assert.equal((await api("admin", "POST", "/api/restore/claims", { action: "reject", items: [c[1]] })).status, 200);
+  const done = q("select * from lesson_completions where owner_id = 'own00077'").all();
+  assert.deepEqual(done.map(d => [d.week_no, d.completed_on, d.pay_period, d.restored_from]), [[1, on, app.learn.payPeriodFor(on), "phone"]]);
+  assert.equal((await api("admin", "POST", "/api/restore/weeks", { owner_id: "own00077", week_no: "2", completed_on: on })).status, 201);
+  assert.equal((await api("admin", "POST", "/api/restore/weeks", { owner_id: "own00077", week_no: "2", completed_on: on })).status, 409);
+});

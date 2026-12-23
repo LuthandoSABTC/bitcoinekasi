@@ -102,6 +102,12 @@ cd /opt/painted-shacks/server && sudo -u painted-shacks DB_PATH=/var/lib/painted
 - On the phone, an inspection and its photos are saved in the browser (IndexedDB) first, then sent. Each one has an id made on the phone, so sending twice on bad signal stores it once.
 - Photos are shrunk on the phone to at most 1280 px (JPEG, usually 150-300 KB) before upload. The server only accepts JPEG up to 1.5 MB.
 
+## If the server is lost
+
+- **Backups off the server**: on a laptop, run `bash pull-backup.sh root@SERVER-ADDRESS` (in `deploy/`). It copies the nightly backups, videos and pictures every hour, with a key that can only read the backup folder.
+- **From a backup file** (`painted-shacks-YYYY-MM-DD.db`): install, stop the app (`systemctl stop painted-shacks`), copy the file to `/var/lib/painted-shacks/painted-shacks.db`, copy `photos`, `lesson-pictures` and `vouchers` next to it, `chown -R painted-shacks: /var/lib/painted-shacks`, start the app. Set the Blink key again.
+- **Without a backup** (`server/restore.js`): import the data file in Settings, then bring records back. The inspector app sends the inspections its phone remembers (Done tab), owners' phones offer their finished weeks after sign-in, and Learning > Restore is where an admin approves those or types in others. Restored records keep their original date and are marked Restored. A restored inspection counts for the cleaning rule without its video.
+
 ## Security
 
 - Passwords are hashed with scrypt. Sessions are random tokens in an HttpOnly, Secure, SameSite=Strict cookie.

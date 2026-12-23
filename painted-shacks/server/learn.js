@@ -337,6 +337,8 @@ function init(ctx) {
       return send(res, 200, { name: owner.full_name, shacks, lightning_address: owner.lightning_address, language: owner.preferred_language,
         total_weeks: settings().total_weeks, ...st, this_month: myPeriod(owner.id), today: saToday(), data_shop: dataShop() });
     }
+    // After a server was lost: finished weeks this phone still remembers. An admin approves them (server/restore.js).
+    if (p === "/api/learn/restore" && method === "POST") return send(res, 200, ctx.restore().claim(owner.id, (await readJson(req)).weeks));
     if (p === "/api/learn/pin" && method === "POST") {
       const b = await readJson(req);
       const login = db.prepare("select * from owner_logins where owner_id = ?").get(owner.id);
@@ -455,7 +457,7 @@ function init(ctx) {
         const r = reads.get(w.week_no), c = comps.get(w.week_no), a = attempts.get(w.week_no), l = lessons.get(w.week_no);
         return { week_no: w.week_no, kind: w.kind, term: w.term, title: l?.title || null, lesson_status: l?.status || null, state: w.state, opens_on: w.opens_on,
                  opened_at: r?.first_opened_at || null, read_done_at: r?.read_done_at || null, attempts: a?.n || 0, best_score: a?.best ?? null,
-                 completed_on: c?.completed_on || null, score: c?.score ?? null, total: c?.total ?? null, pay_period: c?.pay_period || null };
+                 completed_on: c?.completed_on || null, score: c?.score ?? null, total: c?.total ?? null, pay_period: c?.pay_period || null, restored_from: c?.restored_from || null };
       }),
     };
   }
@@ -754,7 +756,7 @@ function init(ctx) {
     return undefined;
   }
 
-  return { ownerRoutes, adminRoutes, ownerState, payPeriodFor, progressAll, progressOne, PIC_DIR, shop };
+  return { settings, ownerRoutes, adminRoutes, ownerState, payPeriodFor, progressAll, progressOne, PIC_DIR, shop };
 }
 
 module.exports = { init, weekStart };

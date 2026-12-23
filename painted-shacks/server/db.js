@@ -832,6 +832,8 @@ function open(file) {
       db.prepare("insert into report_entries(id, entry_date, direction, category, what, amount_sats, shack_id) values (?, '2026-06-14', 'out', 'paint', 'Painting the Aqua & JAN3 wall (shack 1)', 121292, ?)")
         .run(require("node:crypto").randomUUID(), s.id);
   });
+  // 2026-12-23: records brought back from phones after the server was lost keep a "restored" mark (server/restore.js).
+  require("./restore").migrate(db);
   return db;
 }
 
