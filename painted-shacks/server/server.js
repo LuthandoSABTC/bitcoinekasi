@@ -790,6 +790,7 @@ async function staffRoutes(req, p, method, user) {
 function importSeed(d, user) {
   if (!d || !Array.isArray(d.shacks) || !Array.isArray(d.sponsors)) throw new Bad("This is not a Painted Shacks data file.");
   const n = { sponsors: 0, owners: 0, shacks: 0, contacts: 0, payments: 0 };
+  const wasEmpty = !db.prepare("select 1 from shacks limit 1").get();
   tx(() => {
     const spId = name => db.prepare("select id from sponsors where name = ?").get(name)?.id;
     for (const s of d.sponsors) {
@@ -827,6 +828,9 @@ function importSeed(d, user) {
     }
     audit(user, "import", null, "IMPORT", null, n);
   });
+  // A new or rebuilt server marks the one-time data fixes in db.js as done while it is still empty, so they never reach the
+  // imported data. After the first import, forget them and open the database once more, which runs them on the real data.
+  if (wasEmpty) { db.exec("delete from data_fixes"); open(DB_PATH).close(); }
   return n;
 }
 
