@@ -2,6 +2,8 @@
 # Installs or updates the Painted Shacks apps on a server that already runs BTCPay Server in Docker.
 #
 # Usage (as root):   BRANCH=painted-shacks-dashboard bash setup-btcpay.sh shacks.bitcoinekasi.com
+# More than one address: name them all, e.g.  bash setup-btcpay.sh 89-125-10-59.sslip.io shacks.bitcoinekasi.com
+#   All serve the same apps and data, each with its own certificate. Always name every address, or the missing one stops.
 # Run it again any time to update. The data is never touched by an update.
 #
 # BTCPay's own web proxy (container "nginx") holds ports 80 and 443. It sends visitors to any container that names a
@@ -16,13 +18,13 @@
 # After each step BTCPay's own address must answer as before; if not, that step is taken back.
 # To take it out again:  bash /opt/painted-shacks/deploy/remove-btcpay.sh
 set -euo pipefail
-DOMAIN="${1:-}"; BRANCH="${BRANCH:-main}"
+DOMAIN="${1:-}"; NAMES="$*"; HOSTS="${NAMES// /,}"; BRANCH="${BRANCH:-main}"
 REPO_ZIP="https://codeload.github.com/LuthandoSABTC/bitcoinekasi/tar.gz/refs/heads/$BRANCH"
 APP=/opt/painted-shacks; DATA=/var/lib/painted-shacks; BACKUPS=/var/backups/painted-shacks; CONF=/etc/painted-shacks
 PROXY_NET="${PROXY_NET:-generated_default}"; OWN_NET=painted-shacks; RUN_AS=3417:3417
 stop() { echo "$1"; echo "Nothing was changed. Send this output to Claude."; exit 1; }
 
-if [[ ! "$DOMAIN" =~ ^[a-z0-9.-]+$ ]]; then echo "Usage: bash setup-btcpay.sh your-domain"; exit 1; fi
+if [[ ! "$NAMES" =~ ^[a-z0-9.-]+(\ [a-z0-9.-]+)*$ ]]; then echo "Usage: bash setup-btcpay.sh your-domain [another-domain]"; exit 1; fi
 if [[ $EUID -ne 0 ]]; then echo "Please run as root (type: sudo -i, then run this again)."; exit 1; fi
 
 echo "==> 1/5 Checks"
@@ -33,16 +35,24 @@ for c in nginx letsencrypt-nginx-proxy-companion; do
 done
 docker network inspect "$PROXY_NET" >/dev/null 2>&1 || stop "BTCPay's Docker network \"$PROXY_NET\" was not found."
 [[ "$(docker inspect -f "{{if index .NetworkSettings.Networks \"$PROXY_NET\"}}yes{{end}}" nginx)" == yes ]] || stop "BTCPay's proxy is not on the network \"$PROXY_NET\"."
-if [[ ! -d $APP ]] && docker exec nginx sh -c 'cat /etc/nginx/conf.d/*.conf' | grep -qE "server_name[^;]*[[:space:]]$DOMAIN[[:space:];]"; then stop "$DOMAIN is already used by another container."; fi
+if [[ ! -d $APP ]]; then
+  for n in $NAMES; do
+    if docker exec nginx sh -c 'cat /etc/nginx/conf.d/*.conf' | grep -qE "server_name[^;]*[[:space:]]$n[[:space:];]"; then stop "$n is already used by another container."; fi
+  done
+fi
 free_mb="$(df -Pm /var/lib | awk 'NR==2 {print $4}')"
 (( free_mb > 12000 )) || stop "Only $free_mb MB of disk is free. The apps need room for 9 GB at most, and the Bitcoin node must keep some."
 if [[ "${SKIP_DNS_CHECK:-}" != 1 ]]; then
-  points_to="$( (getent ahostsv4 "$DOMAIN" || true) | awk '{print $1}' | sort -u)"
-  { hostname -I | tr ' ' '\n'; curl -4 -fsS --max-time 10 https://api.ipify.org || true; } 2>/dev/null | grep -qxF "${points_to:-none}" || stop "$DOMAIN does not point to this server yet (it points to: ${points_to:-nothing}). Wait until the DNS record has spread, then run this again."
+  mine=" $( { hostname -I; curl -4 -fsS --max-time 10 https://api.ipify.org || true; } 2>/dev/null | tr '\n' ' ') "
+  for n in $NAMES; do
+    points_to="$( (getent ahostsv4 "$n" || true) | awk '{print $1}' | sort -u)"
+    [[ "$mine" == *" ${points_to:-none} "* ]] || stop "$n does not point to this server yet (it points to: ${points_to:-nothing}). Wait until the DNS record has spread, then run this again."
+  done
 fi
 
 # What BTCPay's own addresses answer now (asked on this server itself). They must answer the same after every step.
-conf_hosts() { docker exec nginx sh -c 'cat /etc/nginx/conf.d/*.conf' | sed -nE 's/^[[:space:]]*server_name[[:space:]]+([a-z0-9.-]+\.[a-z]+)[[:space:]]*;.*/\1/p' | sort -u | grep -vxF "$DOMAIN" || true; }
+OURS="$(tr ' ' '\n' <<<"$NAMES"; docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' painted-shacks-web 2>/dev/null | sed -n 's/^VIRTUAL_HOST=//p' | tr ',' '\n' || true)"
+conf_hosts() { docker exec nginx sh -c 'cat /etc/nginx/conf.d/*.conf' | sed -nE 's/^[[:space:]]*server_name[[:space:]]+([a-z0-9.-]+\.[a-z]+)[[:space:]]*;.*/\1/p' | sort -u | grep -vxF "$OURS" || true; }
 answers() { for h in $BTCPAY_SITES; do echo "$h $(curl -s -o /dev/null --max-time 15 --resolve "$h:443:127.0.0.1" -w '%{http_code} %{ssl_verify_result}' "https://$h/" || true)"; done; }
 BTCPAY_SITES="$(conf_hosts)"; before="$(answers)"
 [[ -n "$BTCPAY_SITES" ]] || stop "No BTCPay web address was found in its proxy."
@@ -96,7 +106,7 @@ for i in $(seq 1 20); do docker exec painted-shacks-app node -e 'fetch("http://1
 # Port 8080 inside the container; nothing is opened on the server itself.
 docker create --name painted-shacks-web "${limits[@]}" --network $OWN_NET --user $RUN_AS --memory 200m --cpus 1 \
   --tmpfs /data --tmpfs /config -e PS_UPSTREAM=painted-shacks-app:3417 \
-  -e VIRTUAL_HOST="$DOMAIN" -e VIRTUAL_HOST_NAME=painted-shacks -e VIRTUAL_PORT=8080 -e LETSENCRYPT_HOST="$DOMAIN" \
+  -e VIRTUAL_HOST="$HOSTS" -e VIRTUAL_HOST_NAME=painted-shacks -e VIRTUAL_PORT=8080 -e LETSENCRYPT_HOST="$HOSTS" -e LETSENCRYPT_SINGLE_DOMAIN_CERTS=true \
   -v "$APP:$APP:ro" caddy:2-alpine caddy run --config "$APP/deploy/container/Caddyfile" --adapter caddyfile >/dev/null
 docker network connect "$PROXY_NET" painted-shacks-web
 docker start painted-shacks-web >/dev/null
@@ -126,6 +136,7 @@ for i in $(seq 1 "${HTTPS_TRIES:-48}"); do
 done
 echo
 if [[ "${live:-}" == 1 ]]; then echo "All done. The apps are live:"; else echo "The apps run, but https://$DOMAIN doesn't answer yet. Send this output to Claude. BTCPay still answers as before."; docker logs --tail 15 letsencrypt-nginx-proxy-companion 2>&1 | cut -c1-200; fi
+for n in $NAMES; do [[ $n == "$DOMAIN" ]] || echo "  (the same apps also answer at https://$n)"; done
 echo "  Admin       https://$DOMAIN"
 echo "  Inspector   https://$DOMAIN/inspect"
 echo "  Owners      https://$DOMAIN/learn"

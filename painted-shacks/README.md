@@ -102,9 +102,10 @@ BTCPay's own web proxy holds ports 80 and 443 there, so `setup-server.sh` stops.
 
 ```
 curl -fsSL https://raw.githubusercontent.com/LuthandoSABTC/bitcoinekasi/main/painted-shacks/deploy/setup-btcpay.sh -o setup-btcpay.sh
-bash setup-btcpay.sh shacks.bitcoinekasi.com
+bash setup-btcpay.sh 89-125-10-59.sslip.io shacks.bitcoinekasi.com
 ```
 
+- Name every address each time (only the first until the DNS record of the second points to the server).
 - The apps run in two containers of their own behind BTCPay's proxy, which also gets the HTTPS certificate. Nothing of BTCPay is edited, and its updates leave the apps in place. The backend can't reach BTCPay's database or Bitcoin node.
 - No packages, ports or firewall rules are added. Memory, processor and logs are limited. Pictures and videos stop at 4 GB, or when less than 8 GB of disk is free: the phone then keeps them and tells the inspector.
 - Admin accounts: `docker exec -it painted-shacks-app node admin-user.js add you@example.com "Your Name"`
