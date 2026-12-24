@@ -140,6 +140,7 @@ test("quiz: must read first, the server marks it, a pass records the week once",
   const me = (await api("owner", "GET", "/api/learn/me")).data;
   assert.equal(me.done_count, 1); assert.equal(me.weeks[0].state, "done");
   assert.equal(me.this_month.weeks, c.pay_period === me.this_month.period ? 1 : 0);
+  if (c.pay_period === me.this_month.period) { assert.equal(me.this_month.data_bonus_sats, 2000); assert.equal(me.this_month.sats, 7000 + 2000, "the data bonus shows in My money"); }
 });
 
 test("one new lesson a week", async () => {
@@ -175,14 +176,14 @@ test("payout batch takes weeks from the app; an admin change sticks until reset"
   let r = await api("admin", "POST", "/api/payout-batches", { period });
   assert.equal(r.status, 200);
   const line = o => q("select * from payouts where owner_id = ? and period = ?").get(o, period);
-  assert.equal(line(owner1).weeks_earned, 3); assert.equal(line(owner1).amount_sats, 21000);
-  assert.equal(line(owner2).weeks_earned, 1); assert.equal(line(owner2).amount_sats, 7000);
+  assert.equal(line(owner1).weeks_earned, 3); assert.equal(line(owner1).amount_sats, 23000);
+  assert.equal(line(owner2).weeks_earned, 1); assert.equal(line(owner2).amount_sats, 9000);
   assert.equal(line("own00003").weeks_earned, 0);
   // More weeks finished before approval: redraft brings them in.
   add(owner1, 4); add(owner1, 5);
   r = await api("admin", "POST", "/api/payout-batches", { period });
   assert.equal(r.data.updated, 1);
-  assert.equal(line(owner1).weeks_earned, 4, "capped at 4 weeks a month"); assert.equal(line(owner1).amount_sats, 28000);
+  assert.equal(line(owner1).weeks_earned, 4, "capped at 4 weeks a month"); assert.equal(line(owner1).amount_sats, 30000);
   // Admin sets weeks by hand: the app no longer changes that line...
   await api("admin", "PATCH", `/api/payouts/${line(owner2).id}`, { weeks_earned: 2 });
   add(owner2, 2); add(owner2, 3);
@@ -201,6 +202,7 @@ test("admin progress view shows each owner's weeks, current lesson and last acti
   assert.equal(r.data.published, 2); assert.equal(r.data.total_weeks, 104);
   const t = r.data.owners.find(o => o.owner_id === owner1);
   assert.equal(t.has_login, true); assert.ok(t.last_activity); assert.deepEqual(t.shacks, [7]);
+  assert.ok(Array.isArray(t.recent_done_on), "recent lesson days for the WhatsApp group update");
   const n = r.data.owners.find(o => o.owner_id === "own00003");
   assert.equal(n.has_login, false); assert.equal(n.weeks_done, 0); assert.equal(n.current.week_no, 1);
   const one = await api("admin", "GET", `/api/learn-admin/owners/${owner1}`);
@@ -361,4 +363,89 @@ test("moving to 104 weeks rebuilds an old database and keeps its lessons and que
   db.prepare("delete from lessons where id = 'L1'").run();
   assert.equal(db.prepare("select count(*) n from quiz_questions").get().n, 0, "questions still go with their lesson");
   db.close(); void DatabaseSync;
+});
+
+test("buy data: owners see where to pay for SateNet vouchers; an admin can change or hide it", async () => {
+  let me = (await api("owner", "GET", "/api/learn/me")).data;
+  assert.deepEqual(me.data_shop, { address: "bitcoinekasi@blink.sv", voucher_sats: 500, auto: true, available: 0 }, "owners see sats only, no rand; no vouchers in stock yet");
+  assert.equal((await api("admin", "PATCH", "/api/learn-admin/settings", { data_address: "not an address" })).status, 400);
+  assert.equal((await api("admin", "PATCH", "/api/learn-admin/settings", { data_voucher_sats: 0 })).status, 400);
+  assert.equal((await api("admin", "PATCH", "/api/learn-admin/settings", { data_address: "", data_voucher_sats: 600 })).status, 200);
+  assert.equal((await api("owner", "GET", "/api/learn/me")).data.data_shop, null, "empty address hides the button");
+  assert.equal((await api("admin", "PATCH", "/api/learn-admin/settings", { data_address: "BitcoinEkasi@blink.sv" })).status, 200);
+  me = (await api("owner", "GET", "/api/learn/me")).data;
+  assert.deepEqual(me.data_shop, { address: "bitcoinekasi@blink.sv", voucher_sats: 600, auto: true, available: 0 }, "owners see sats only, no rand");
+});
+
+test("the sign-in list shows every shack; one without a PIN is marked", async () => {
+  q("insert into shacks(id, shack_no) values ('shk00077', 77)").run();
+  const list = (await api("anon", "GET", "/api/learn/shacks")).data.shacks;
+  assert.deepEqual(list.find(s => s.no === 77), { no: 77, label: "Shack 77", ready: false });
+  assert.ok(list.some(s => s.no === 12 && s.ready === undefined), "shacks with a PIN are ready");
+  q("delete from shacks where id = 'shk00077'").run();
+});
+
+test("Week 3 opens on Monday 14 Dec (SA time) for an owner who did Week 1 and Week 2 in the first two weeks", async () => {
+  const saved = q("select * from lesson_completions where owner_id = ?").all(owner2);
+  const settingsBefore = q("select start_date, one_per_week, total_weeks from learn_settings").get();
+  const madeLessons = [];
+  for (const w of [1, 2, 3]) {
+    const l = q("select id, status from lessons where week_no = ?").get(w);
+    if (!l) { q("insert into lessons(id, week_no, title, body, status) values (?, ?, ?, ?, 'published')").run(`tst-wk${w}`, w, `Week ${w}`, "x".repeat(50)); madeLessons.push(`tst-wk${w}`); }
+    else if (l.status !== "published") { q("update lessons set status = 'published' where id = ?").run(l.id); madeLessons.push([l.id, l.status]); }
+  }
+  q("update learn_settings set start_date = '2026-12-01', one_per_week = 1, total_weeks = max(total_weeks, 3)").run();
+  q("delete from lesson_completions where owner_id = ?").run(owner2);
+  const done = (w, day) => q("insert into lesson_completions(owner_id, week_no, completed_on, completed_at, pay_period, score, total) values (?,?,?,?,?,8,8)").run(owner2, w, day, day + "T10:00:00Z", "2026-12");
+  const realNow = Date.now;
+  const at = iso => { Date.now = () => Date.parse(iso); };
+  const wk3 = async () => (await api("owner2", "GET", "/api/learn/me")).data.weeks.find(w => w.week_no === 3);
+  try {
+    done(1, "2026-12-01");   // Tuesday, the start day
+    done(2, "2026-12-13");   // Sunday, last day of week 2
+    at("2026-12-13T21:59:00Z"); assert.equal((await wk3()).state, "wait", "Sunday 23:59 SA time: still waiting");
+    assert.equal((await wk3()).opens_on, "2026-12-14");
+    at("2026-12-13T22:00:00Z"); assert.equal((await wk3()).state, "ready", "Monday 00:00 SA time: open");
+    at("2026-12-14T17:40:00Z"); assert.equal((await wk3()).state, "ready", "Monday evening: open");
+    // Finished Week 2 on the Monday itself: Week 3 waits for the next Monday.
+    q("update lesson_completions set completed_on = '2026-12-14' where owner_id = ? and week_no = 2").run(owner2);
+    const w = await wk3(); assert.equal(w.state, "wait"); assert.equal(w.opens_on, "2026-12-21");
+  } finally {
+    Date.now = realNow;
+    q("delete from lesson_completions where owner_id = ?").run(owner2);
+    for (const c of saved) q(`insert into lesson_completions(${Object.keys(c).join(",")}) values (${Object.keys(c).map(() => "?").join(",")})`).run(...Object.values(c));
+    q("update learn_settings set start_date = ?, one_per_week = ?, total_weeks = ?").run(settingsBefore.start_date, settingsBefore.one_per_week, settingsBefore.total_weeks);
+    for (const m of madeLessons) Array.isArray(m) ? q("update lessons set status = ? where id = ?").run(m[1], m[0]) : q("delete from lessons where id = ?").run(m);
+  }
+});
+
+// A broken service worker fails silently on phones: the app then never opens offline.
+test("the offline files of the owner and inspector apps start", () => {
+  const vm = require("node:vm"), fs = require("node:fs"), path = require("node:path");
+  for (const f of ["learn/sw.js", "inspector/sw.js"]) {
+    const events = [];
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", f), "utf8"), { self: { addEventListener: n => events.push(n) }, URL });
+    assert.deepEqual(events.sort(), ["activate", "fetch", "install"], f);
+  }
+});
+
+test("finished weeks from a phone wait for an admin, keep their date, and then count for that month", async () => {
+  q("insert into owners(id, full_name) values ('own00077','Lona')").run();
+  q("insert into shacks(id, shack_no, owner_id) values ('shk00077', 77, 'own00077')").run();
+  const pin = (await api("admin", "POST", "/api/owners/own00077/app-pin", {})).data.pin;
+  assert.equal((await api("owner9", "POST", "/api/learn/login", { who: "77", pin })).status, 200);
+  const on = new Date(Date.now() + 2 * 3600e3 - 3 * 864e5).toISOString().slice(0, 10);
+  const weeks = [{ week_no: 1, completed_on: on, score: 4, total: 4 }, { week_no: 2, completed_on: on, score: 3, total: 4 }];
+  assert.equal((await api("owner9", "POST", "/api/learn/restore", { weeks: [{ week_no: 1, completed_on: "2999-01-01" }] })).status, 400);
+  assert.deepEqual((await api("owner9", "POST", "/api/learn/restore", { weeks })).data, { waiting: 2, added: 2 });
+  assert.deepEqual((await api("owner9", "POST", "/api/learn/restore", { weeks })).data, { waiting: 2, added: 0 });
+  assert.equal(q("select count(*) n from lesson_completions where owner_id = 'own00077'").get().n, 0, "a claim alone never counts");
+  assert.equal((await api("insp", "GET", "/api/restore")).status, 403);
+  const c = (await api("admin", "GET", "/api/restore")).data.claims; assert.equal(c.length, 2);
+  assert.equal((await api("admin", "POST", "/api/restore/claims", { action: "approve", items: [c[0]] })).status, 200);
+  assert.equal((await api("admin", "POST", "/api/restore/claims", { action: "reject", items: [c[1]] })).status, 200);
+  const done = q("select * from lesson_completions where owner_id = 'own00077'").all();
+  assert.deepEqual(done.map(d => [d.week_no, d.completed_on, d.pay_period, d.restored_from]), [[1, on, app.learn.payPeriodFor(on), "phone"]]);
+  assert.equal((await api("admin", "POST", "/api/restore/weeks", { owner_id: "own00077", week_no: "2", completed_on: on })).status, 201);
+  assert.equal((await api("admin", "POST", "/api/restore/weeks", { owner_id: "own00077", week_no: "2", completed_on: on })).status, 409);
 });
