@@ -74,22 +74,24 @@ Tests: `node --test --disable-warning=ExperimentalWarning public.test.js`
    `<iframe src="https://shacks.bitcoinekasi.com/dashboard/?embed=1" style="width:100%;height:2600px;border:0" title="Painted Shacks live dashboard" loading="lazy"></iframe>`
    (`?embed=1` hides the dashboard's own top bar). WordPress.com only keeps iframes on plans that allow custom HTML/plugins. The server allows the page to be framed by bitcoinekasi.com and *.wordpress.com only; the admin, inspector and owner apps can never be framed.
 
-The apps' address is `shacks.bitcoinekasi.com` (DNS: an A record `shacks` → 89.125.10.8 at WordPress.com). The old address `89-125-10-8.sslip.io` keeps working too, so old links and signed-in phones don't break.
+The apps' address is `shacks.bitcoinekasi.com` (DNS: an A record `shacks` pointing to the server, added in DigitalOcean under Networking > Domains, because the domain's name servers are there).
 
 ## Install or update on the server
 
 ```
 sudo -i
 curl -fsSL https://raw.githubusercontent.com/LuthandoSABTC/bitcoinekasi/main/painted-shacks/deploy/setup-server.sh -o setup-server.sh
-bash setup-server.sh shacks.bitcoinekasi.com 89-125-10-8.sslip.io
+bash setup-server.sh shacks.bitcoinekasi.com
 ```
 
-The first name is the main address. Names after it are older addresses that keep working the same way. The script stops if the main name doesn't point to the server yet (DNS not spread), so the HTTPS certificate isn't tried too early.
+The server may already run other things. The script stops before changing anything if another program holds the web ports, uses its own Node.js in `/opt/painted-shacks-node`, keeps sites that Caddy already serves, and never switches a firewall on.
+
+The first name is the main address. Any names after it are older addresses that keep working the same way. The script stops if the main name doesn't point to the server yet (DNS not spread), so the HTTPS certificate isn't tried too early.
 
 Then create your admin account (the command prints a password once):
 
 ```
-cd /opt/painted-shacks/server && sudo -u painted-shacks DB_PATH=/var/lib/painted-shacks/painted-shacks.db node --disable-warning=ExperimentalWarning admin-user.js add you@example.com "Your Name"
+cd /opt/painted-shacks/server && sudo -u painted-shacks DB_PATH=/var/lib/painted-shacks/painted-shacks.db /opt/painted-shacks-node/bin/node --disable-warning=ExperimentalWarning admin-user.js add you@example.com "Your Name"
 ```
 
 ## Inspections

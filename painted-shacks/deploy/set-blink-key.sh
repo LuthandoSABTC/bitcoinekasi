@@ -30,7 +30,7 @@ chown root:root "$tmp"; chmod 600 "$tmp"; mv "$tmp" "$FILE"
 unset KEY
 
 echo "Testing the connection to Blink..."
-if ( set -a; . "$FILE"; set +a; cd "$APP/server" && node -e '
+if ( set -a; . "$FILE"; set +a; cd "$APP/server" && /opt/painted-shacks-node/bin/node -e '
   require("./blink").wallet().then(w => {
     console.log(`Connected. Payout wallet balance: ${w.balance_sats.toLocaleString("en-ZA")} sats.`);
     console.log(w.scopes.includes("WRITE") ? "This key CAN send payouts (after an admin approves them in the app)." : "This key can only READ. Sending stays off until you use a key with Write.");
