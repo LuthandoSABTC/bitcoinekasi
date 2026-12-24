@@ -14,6 +14,9 @@ ExecStart=/opt/painted-shacks-node/bin/node --disable-warning=ExperimentalWarnin
 Restart=on-failure
 RestartSec=3
 MemoryMax=200M
+# Other programs on the server go first when it is busy.
+Nice=5
+CPUWeight=50
 # Lock the process down: it can only write its own data folder.
 NoNewPrivileges=yes
 PrivateTmp=yes

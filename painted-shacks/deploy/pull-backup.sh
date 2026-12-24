@@ -15,7 +15,7 @@ if [[ "${3:-}" != "--quiet" && ! -f "$KEY" ]]; then
   ssh-keygen -q -t ed25519 -N "" -C "painted-shacks-backup" -f "$KEY"
   echo "Type the server password once, so the laptop can copy by itself from now on."
   # This key can only read the backup folder (rrsync), nothing else on the server.
-  ssh "$SERVER" "apt-get install -y -q rsync >/dev/null; command -v rrsync >/dev/null || { echo 'rrsync is missing on the server. Send this to Claude.'; exit 1; }; mkdir -p ~/.ssh && chmod 700 ~/.ssh && echo 'command=\"rrsync -ro /var/backups/painted-shacks\",restrict $(cat "$KEY.pub")' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && systemctl start painted-shacks-backup.service"
+  ssh "$SERVER" "command -v rsync >/dev/null || { apt-get update -q >/dev/null; NEEDRESTART_SUSPEND=1 DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-upgrade rsync >/dev/null; }; command -v rrsync >/dev/null || { echo 'rrsync is missing on the server. Send this to Claude.'; exit 1; }; mkdir -p ~/.ssh && chmod 700 ~/.ssh && echo 'command=\"rrsync -ro /var/backups/painted-shacks\",restrict $(cat "$KEY.pub")' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && systemctl start painted-shacks-backup.service"
 fi
 rsync -rt -e "ssh -i $KEY -o IdentitiesOnly=yes -o BatchMode=yes" "$SERVER:" "$DEST/"
 newest="$(ls -1 "$DEST"/painted-shacks-*.db 2>/dev/null | tail -1 || true)"

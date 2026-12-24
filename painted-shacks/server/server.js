@@ -153,9 +153,27 @@ function tooMany(ip) {
   attempts.set(ip, list);
   return list.length >= 10;
 }
+// On a server shared with other programs, pictures and videos may never fill the disk.
+// MAX_MEDIA_MB: most the photos folder may hold. MIN_FREE_MB: disk space that must stay free. 0 = no limit.
+const MAX_MEDIA_MB = Number(process.env.MAX_MEDIA_MB || 0), MIN_FREE_MB = Number(process.env.MIN_FREE_MB || 0);
+function folderBytes(dir) {
+  const fs = require("node:fs"), path = require("node:path");
+  let n = 0;
+  if (fs.existsSync(dir)) for (const e of fs.readdirSync(dir, { withFileTypes: true }))
+    n += e.isDirectory() ? folderBytes(path.join(dir, e.name)) : fs.statSync(path.join(dir, e.name)).size;
+  return n;
+}
+function checkRoom(bytes) {
+  const fs = require("node:fs"), path = require("node:path");
+  const mb = 1024 * 1024;
+  let full = MAX_MEDIA_MB && (folderBytes(PHOTO_DIR) + bytes) / mb > MAX_MEDIA_MB;
+  if (!full && MIN_FREE_MB) { const s = fs.statfsSync(path.dirname(DB_PATH)); full = (s.bavail * s.bsize - bytes) / mb < MIN_FREE_MB; }
+  if (full) throw new Bad("The server has no room for more pictures or videos. Keep this on your phone and tell the admin.", 507);
+}
 function clientIp(req) {
   const peer = req.socket.remoteAddress || "";
-  if ((peer === "127.0.0.1" || peer === "::1" || peer === "::ffff:127.0.0.1") && req.headers["x-forwarded-for"])
+  // TRUST_PROXY: in the container setup only our own web server can reach this port, from its private network address.
+  if ((process.env.TRUST_PROXY === "1" || peer === "127.0.0.1" || peer === "::1" || peer === "::ffff:127.0.0.1") && req.headers["x-forwarded-for"])
     return String(req.headers["x-forwarded-for"]).split(",")[0].trim();
   return peer;
 }
@@ -463,7 +481,7 @@ async function wallPhotoRoutes(req, res, p, method) {
     if (buf.length < 1000 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) throw new Bad("That file is not a JPEG photo.", 415);
     const id = crypto.randomBytes(12).toString("base64url"), file = `public/${id}.jpg`, full = photoPath(file);
     fs.mkdirSync(path.dirname(full), { recursive: true });
-    fs.writeFileSync(full + ".part", buf); fs.renameSync(full + ".part", full);
+    checkRoom(buf.length); fs.writeFileSync(full + ".part", buf); fs.renameSync(full + ".part", full);
     db.prepare(`insert into wall_photos(shack_id, id, file, bytes) values (?,?,?,?)
                 on conflict(shack_id) do update set id = excluded.id, file = excluded.file, bytes = excluded.bytes, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`).run(shack.id, id, file, buf.length);
     removeOld(); publicData.clear();
@@ -507,7 +525,7 @@ async function logoRoutes(req, res, p, method) {
     if (type === "image/png" ? !png : !jpg) throw new Bad("That file is not a PNG or JPEG picture.", 415);
     const id = crypto.randomBytes(12).toString("base64url"), file = `logos/${id}.${png ? "png" : "jpg"}`, full = photoPath(file);
     fs.mkdirSync(path.dirname(full), { recursive: true });
-    fs.writeFileSync(full + ".part", buf); fs.renameSync(full + ".part", full);
+    checkRoom(buf.length); fs.writeFileSync(full + ".part", buf); fs.renameSync(full + ".part", full);
     db.prepare(`insert into sponsor_logos(sponsor_id, id, file, type, bytes) values (?,?,?,?,?)
                 on conflict(sponsor_id) do update set id = excluded.id, file = excluded.file, type = excluded.type, bytes = excluded.bytes,
                 updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`).run(sp.id, id, file, type, buf.length);
@@ -653,7 +671,7 @@ async function inspectorRoutes(req, res, p, method, user, url) {
     const fs = require("node:fs"), path = require("node:path");
     const file = `${insp.inspected_on.slice(0, 7)}/${pid}.jpg`, full = photoPath(file);
     fs.mkdirSync(path.dirname(full), { recursive: true });
-    fs.writeFileSync(full + ".part", buf); fs.renameSync(full + ".part", full);
+    checkRoom(buf.length); fs.writeFileSync(full + ".part", buf); fs.renameSync(full + ".part", full);
     const label = String(url.searchParams.get("label") || "").slice(0, 40) || null;
     db.prepare("insert into inspection_photos(id, inspection_id, label, file, bytes) values (?,?,?,?,?)").run(pid, iid, label, file, buf.length);
     return send(res, 201, { ok: true });
@@ -675,7 +693,7 @@ async function inspectorRoutes(req, res, p, method, user, url) {
     const fs = require("node:fs"), path = require("node:path");
     const file = `${insp.inspected_on.slice(0, 7)}/${vid}.${VIDEO_TYPES[mime]}`, full = photoPath(file);
     fs.mkdirSync(path.dirname(full), { recursive: true });
-    fs.writeFileSync(full + ".part", buf); fs.renameSync(full + ".part", full);
+    checkRoom(buf.length); fs.writeFileSync(full + ".part", buf); fs.renameSync(full + ".part", full);
     const sec = Math.round(Number(url.searchParams.get("seconds")));
     db.prepare("insert into inspection_videos(id, inspection_id, file, mime, bytes, seconds) values (?,?,?,?,?,?)")
       .run(vid, iid, file, mime, buf.length, sec > 0 && sec < 600 ? sec : null);

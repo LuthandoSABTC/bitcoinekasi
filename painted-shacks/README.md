@@ -84,7 +84,9 @@ curl -fsSL https://raw.githubusercontent.com/LuthandoSABTC/bitcoinekasi/main/pai
 bash setup-server.sh shacks.bitcoinekasi.com
 ```
 
-The server may already run other things. The script stops before changing anything if another program holds the web ports, uses its own Node.js in `/opt/painted-shacks-node`, keeps sites that Caddy already serves, and never switches a firewall on.
+The server may already run other things. The script stops before changing anything if another program holds the web ports, uses its own Node.js in `/opt/painted-shacks-node`, keeps sites that Caddy already serves, never upgrades or restarts other programs, and never switches a firewall on.
+
+To take the apps out again: `bash /opt/painted-shacks/deploy/remove-painted-shacks.sh`. It removes only what the installer added and keeps the data and backups.
 
 The first name is the main address. Any names after it are older addresses that keep working the same way. The script stops if the main name doesn't point to the server yet (DNS not spread), so the HTTPS certificate isn't tried too early.
 
@@ -93,6 +95,21 @@ Then create your admin account (the command prints a password once):
 ```
 cd /opt/painted-shacks/server && sudo -u painted-shacks DB_PATH=/var/lib/painted-shacks/painted-shacks.db /opt/painted-shacks-node/bin/node --disable-warning=ExperimentalWarning admin-user.js add you@example.com "Your Name"
 ```
+
+## Install on a server that runs BTCPay Server
+
+BTCPay's own web proxy holds ports 80 and 443 there, so `setup-server.sh` stops. Use this instead, as root:
+
+```
+curl -fsSL https://raw.githubusercontent.com/LuthandoSABTC/bitcoinekasi/main/painted-shacks/deploy/setup-btcpay.sh -o setup-btcpay.sh
+bash setup-btcpay.sh shacks.bitcoinekasi.com
+```
+
+- The apps run in two containers of their own behind BTCPay's proxy, which also gets the HTTPS certificate. Nothing of BTCPay is edited, and its updates leave the apps in place. The backend can't reach BTCPay's database or Bitcoin node.
+- No packages, ports or firewall rules are added. Memory, processor and logs are limited. Pictures and videos stop at 4 GB, or when less than 8 GB of disk is free: the phone then keeps them and tells the inspector.
+- Admin accounts: `docker exec -it painted-shacks-app node admin-user.js add you@example.com "Your Name"`
+- Log: `docker logs painted-shacks-app`. Update: run the install command again. Take it out: `bash /opt/painted-shacks/deploy/remove-btcpay.sh` (keeps data and backups).
+- Where this file says `systemctl stop/start painted-shacks`, use `docker stop/start painted-shacks-app`. The data belongs to user 3417 there: `chown -R 3417:3417 /var/lib/painted-shacks`.
 
 ## Inspections
 

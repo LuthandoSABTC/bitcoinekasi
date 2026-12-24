@@ -12,7 +12,8 @@
 #   * Its own Node.js 22 in /opt/painted-shacks-node (runs the app; the database is SQLite, built in, no extra database server)
 #   * Caddy (web server; gets the HTTPS certificate automatically)
 #   * The app in /opt/painted-shacks, data in /var/lib/painted-shacks, nightly backups in /var/backups/painted-shacks
-#   * 1 GB swap if the server has none
+#   * 1 GB swap if the server has none and less than 2 GB memory
+# To take it all out again: bash /opt/painted-shacks/deploy/remove-painted-shacks.sh
 set -euo pipefail
 
 DOMAIN="${1:-}"
@@ -24,6 +25,8 @@ APP=/opt/painted-shacks
 if [[ -z "$DOMAIN" ]]; then echo "Usage: bash setup-server.sh your-domain"; exit 1; fi
 if [[ $EUID -ne 0 ]]; then echo "Please run as root (type: sudo -i, then run this again)."; exit 1; fi
 export DEBIAN_FRONTEND=noninteractive
+# Ubuntu 24.04 restarts other services after installing packages. Not here: other programs must keep running untouched.
+export NEEDRESTART_SUSPEND=1
 
 # The main name must already point at this server, or the HTTPS certificate can't be issued
 # (and too many failed tries make Let's Encrypt block the name for an hour).
@@ -49,12 +52,23 @@ fi
 if ss -Hltn | grep -q ':3417\s' && ! systemctl is-active --quiet painted-shacks; then
   echo "Port 3417 is already used by another program. Nothing was changed. Send this output to Claude."; ss -Hltnp | grep ':3417'; exit 1
 fi
+if ! command -v caddy >/dev/null && ss -Hltn | grep -qE ':2019\s'; then
+  echo "Port 2019, which the Caddy web server needs, is already used. Nothing was changed. Send this output to Claude."; ss -Hltnp | grep ':2019'; exit 1
+fi
 free_mb="$(df -Pm / | awk 'NR==2 {print $4}')"
 if (( free_mb < 3000 )); then echo "Only $free_mb MB of disk is free; the apps need at least 3000 MB. Nothing was changed."; exit 1; fi
 
 echo "==> 1/7 Packages"
-apt-get update -y -q
-apt-get install -y -q ca-certificates curl git gnupg debian-keyring debian-archive-keyring apt-transport-https poppler-utils rsync sudo xz-utils
+# Remembers what this script adds to the server itself, so remove-painted-shacks.sh can take out exactly that.
+install -d -o root -g root -m 700 /etc/painted-shacks   # also holds the Blink key (root only)
+STATE=/etc/painted-shacks/installed-by-us
+added() { grep -qx "$1" "$STATE" 2>/dev/null || echo "$1" >> "$STATE"; }
+# Installs only what is missing. Never upgrades a package that is already here.
+missing=""
+for pkg in ca-certificates curl git gnupg poppler-utils rsync sudo xz-utils; do
+  dpkg-query -W -f '${Status}' "$pkg" 2>/dev/null | grep -q 'ok installed' || missing="$missing $pkg"
+done
+if [[ -n "$missing" ]]; then apt-get update -y -q; apt-get install -y -q --no-upgrade --no-install-recommends $missing; fi
 
 echo "==> 2/7 Node.js 22 (the apps' own copy; any other Node.js on this server is left alone)"
 NODE_DIR=/opt/painted-shacks-node
@@ -77,22 +91,23 @@ if ! command -v caddy >/dev/null; then
   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
   chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
-  apt-get update -y -q && apt-get install -y -q caddy
-  FRESH_CADDY=1
+  apt-get update -y -q && apt-get install -y -q --no-install-recommends caddy
+  FRESH_CADDY=1; added caddy
 fi
 
 echo "==> 4/7 Swap and firewall"
-if ! swapon --show | grep -q .; then
+if ! swapon --show | grep -q . && (( $(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo) < 2000 )); then
   fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
   grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
 # Only opens the web ports when the ufw firewall is already on. Never switches a firewall on or changes other rules.
-if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; fi
+if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then
+  for port in 80 443; do ufw status | grep -qE "^$port(/tcp)? +ALLOW" || { ufw allow $port/tcp >/dev/null; added "ufw-$port"; }; done
+fi
 
 echo "==> 5/7 App files"
 id painted-shacks >/dev/null 2>&1 || useradd --system --home /var/lib/painted-shacks --shell /usr/sbin/nologin painted-shacks
 install -d -o painted-shacks -g painted-shacks -m 700 /var/lib/painted-shacks /var/backups/painted-shacks
-install -d -o root -g root -m 700 /etc/painted-shacks   # holds the Blink key (root only)
 tmp="$(mktemp -d)"
 git clone -q --depth 1 --branch "$BRANCH" "$REPO" "$tmp/repo"
 rm -rf "$APP.new" && cp -r "$tmp/repo/painted-shacks" "$APP.new"
@@ -115,88 +130,13 @@ mkdir -p /etc/caddy/sites
 # If Caddy was here before us, keep every site it already serves and only add ours.
 if ! grep -q 'import sites/\*' /etc/caddy/Caddyfile 2>/dev/null; then
   [[ -s /etc/caddy/Caddyfile ]] && cp /etc/caddy/Caddyfile "/etc/caddy/Caddyfile.before-painted-shacks"
-  if [[ "${FRESH_CADDY:-}" == 1 ]]; then echo 'import sites/*' > /etc/caddy/Caddyfile; else printf '\nimport sites/*\n' >> /etc/caddy/Caddyfile; fi
+  if [[ "${FRESH_CADDY:-}" == 1 ]]; then echo 'import sites/*' > /etc/caddy/Caddyfile; else printf '\nimport sites/*\n' >> /etc/caddy/Caddyfile; added caddy-import; fi
 fi
 [[ -f /etc/caddy/sites/painted-shacks ]] && cp /etc/caddy/sites/painted-shacks /root/painted-shacks-caddy.previous
 SITE_NAMES="$DOMAIN"; for n in $OLD_NAMES; do SITE_NAMES="$SITE_NAMES, $n"; done
 cat > /etc/caddy/sites/painted-shacks <<EOF
 $SITE_NAMES {
-  encode gzip
-  handle /api/* {
-    reverse_proxy 127.0.0.1:3417
-  }
-  redir /inspect /inspect/
-  handle_path /inspect/* {
-    root * $APP/inspector
-    file_server
-  }
-  redir /learn /learn/
-  handle_path /learn/* {
-    root * $APP/learn
-    file_server
-  }
-  # Public dashboard: anyone can open it. It only reads /api/public/dashboard (totals, no private details).
-  redir /dashboard /dashboard/
-  redir /dashboard/accountability /dashboard/accountability/
-  redir /dashboard/partners /dashboard/partners/
-  redir /dashboard/agreement /dashboard/agreement/
-  handle_path /dashboard/* {
-    root * $APP/dashboard
-    file_server
-  }
-  # Each paid partner's private page, e.g. /painted-shacks-paid-partner-aqua (password needed; see server/partner.js).
-  @plink path_regexp ^/(?i)painted-shacks-paid-partner-[a-z0-9-]{2,40}/?$
-  handle @plink {
-    root * $APP/dashboard/partners
-    rewrite * /index.html
-    file_server
-  }
-  handle {
-    root * $APP/admin
-    file_server
-  }
-  header {
-    Strict-Transport-Security "max-age=31536000"
-    X-Content-Type-Options nosniff
-    Referrer-Policy no-referrer
-    -Server
-  }
-  # Only the inspector app may use the camera and microphone (it records the inspection video inside the app).
-  @camera path /inspect /inspect/*
-  header @camera Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
-  @nocamera not path /inspect /inspect/*
-  header @nocamera Permissions-Policy "camera=(), microphone=(), geolocation=()"
-  # The apps can never be shown inside another website. The public dashboard can, on bitcoinekasi.com only.
-  @apps {
-    not path /dashboard /dashboard/*
-    not path_regexp ^/(?i)painted-shacks-paid-partner-
-  }
-  header @apps {
-    X-Frame-Options DENY
-    Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
-  }
-  @dash {
-    path /dashboard /dashboard/*
-    not path /dashboard/partners /dashboard/partners/*
-  }
-  header @dash {
-    # Browsers check for a newer copy on every visit, so updates show without a hard refresh.
-    Cache-Control "no-cache"
-    Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://server.arcgisonline.com; connect-src 'self'; frame-ancestors 'self' https://bitcoinekasi.com https://*.bitcoinekasi.com https://*.wordpress.com; form-action 'self'; base-uri 'none'"
-  }
-  # Partner pages are never shown inside another website.
-  @partners path /dashboard/partners /dashboard/partners/*
-  header @partners {
-    Cache-Control "no-cache"
-    X-Frame-Options DENY
-    Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
-  }
-  @plinkh path_regexp ^/(?i)painted-shacks-paid-partner-
-  header @plinkh {
-    Cache-Control "no-cache"
-    X-Frame-Options DENY
-    Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
-  }
+  import $APP/deploy/site.caddy
 }
 EOF
 if ! caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/tmp/painted-shacks-caddy.log 2>&1; then
