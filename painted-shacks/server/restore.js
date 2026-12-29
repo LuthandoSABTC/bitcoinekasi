@@ -75,6 +75,33 @@ function init({ db, audit, tx, Bad, readJson, send, today, addDays, resultOf, ap
     pay.syncWeeks(ownerId, period);
     return true;
   }
+  /* An owner may redo a week in the app before their old weeks are brought back, so it lands in the wrong month. An admin can
+     correct the day it was finished; the month it is paid in follows. Money already approved or sent never changes:
+     a week can't leave such a payment, and can only join one whose weeks (set by hand) already include it. */
+  const weeksText = n => `${n} week${n === 1 ? "" : "s"}`;
+  const line = (ownerId, period) => db.prepare(`select status, weeks_earned, amount_sats, weeks_by_admin from payouts
+      where owner_id = ? and period = ? and reason = 'weekly_learning' and status <> 'cancelled'`).get(ownerId, period);
+  function moveWeek(ownerId, weekNo, day, user) {
+    const old = db.prepare("select * from lesson_completions where owner_id = ? and week_no = ?").get(ownerId, weekNo);
+    if (!old) throw new Bad("This owner has not finished that week.", 404);
+    const w = cleanWeek({ week_no: weekNo, completed_on: day });
+    if (w.completed_on === old.completed_on) throw new Bad("That is already the date.");
+    const from = old.pay_period, to = learn.payPeriodFor(w.completed_on);
+    if (from !== to) {
+      const a = line(ownerId, from), b = line(ownerId, to), fixed = l => l && l.status !== "pending";
+      if (fixed(a)) throw new Bad(`This week is in the ${learn.monthName(from)} payment, which is already ${a.status}. It can't move.`, 409);
+      if (fixed(b) && b.weeks_earned <= pay.weeksEarned(ownerId, to))
+        throw new Bad(`The ${learn.monthName(to)} payment is already ${b.status} for ${weeksText(b.weeks_earned)}, so this week would not be paid. Leave the date as it is.`, 409);
+    }
+    db.prepare("update lesson_completions set completed_on = ?, completed_at = ?, pay_period = ? where owner_id = ? and week_no = ?")
+      .run(w.completed_on, w.completed_on + "T10:00:00.000Z", to, ownerId, weekNo);
+    audit(user, "lesson_completions", ownerId, "WEEK_DATE", { week_no: weekNo, completed_on: old.completed_on, pay_period: from },
+      { week_no: weekNo, completed_on: w.completed_on, pay_period: to });
+    if (from !== to) { pay.syncWeeks(ownerId, from); pay.syncWeeks(ownerId, to); }
+    const after = line(ownerId, to);
+    return { month: learn.monthName(to), moved: from !== to,
+             payment: after ? { weeks: after.weeks_earned, sats: after.amount_sats, status: after.status, by_hand: !!after.weeks_by_admin } : null };
+  }
   // The owner's phone offers what it remembers. Only a claim: nothing counts until an admin approves it.
   function claim(ownerId, weeks) {
     if (!Array.isArray(weeks) || weeks.length > 104) throw new Bad("Nothing to restore.");
@@ -117,6 +144,11 @@ function init({ db, audit, tx, Bad, readJson, send, today, addDays, resultOf, ap
         db.prepare("update restore_claims set status = 'approved' where owner_id = ? and week_no = ? and status = 'pending'").run(b.owner_id, w.week_no); });
       if (!added) throw new Bad("That week is already in the app for this owner.", 409);
       send(res, 201, { ok: true }); return true;
+    }
+    if (p === "/api/restore/week-date" && method === "POST") {
+      const b = await readJson(req); let r;
+      tx(() => { r = moveWeek(String(b.owner_id || ""), Number(b.week_no), b.completed_on, user); });
+      send(res, 200, r); return true;
     }
     if (p === "/api/restore/inspections" && method === "POST") {
       const b = await readJson(req); let r;

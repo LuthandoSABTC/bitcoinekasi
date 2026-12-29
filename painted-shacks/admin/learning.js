@@ -513,7 +513,7 @@
     const o = byId("ps_owners", id);
     const card = document.createElement("div");
     card.className = "card"; card.id = "owner-learn";
-    card.innerHTML = `<div class="head" style="margin:0"><h2>Learning</h2><a class="btn ghost small" href="#/learning">All owners</a></div><div id="lp"><div class="empty">Loading…</div></div>`;
+    card.innerHTML = `<div class="head" style="margin:0"><h2>Learning</h2><a class="btn ghost small" href="#/learning">All owners</a></div><div id="lp" style="min-width:0"><div class="empty">Loading…</div></div>`;
     const form = $("#form");
     form ? form.after(card) : $("#main").appendChild(card);
     const draw = async (newPin) => {
@@ -545,10 +545,26 @@
               ${w.state === "ready" ? ' <span class="pill p-or">Open now</span>' : w.state === "wait" ? ` <span class="pill">Opens ${fmtDate(w.opens_on)}</span>` : w.state === "soon" ? ' <span class="pill">Not live</span>' : ""}</td>
             <td>${w.read_done_at ? "✓ " + esc(when(w.read_done_at)) : w.opened_at ? '<span class="muted">Opened</span>' : '<span class="muted">—</span>'}</td>
             <td class="r num">${w.attempts || ""}${w.best_score != null && !w.completed_on ? ` <span class="muted">(best ${w.best_score})</span>` : ""}</td>
-            <td>${w.completed_on ? `<span class="pill p-good">✓ ${fmtDate(w.completed_on)}${w.total ? ` · ${w.score}/${w.total}` : ""}</span>${w.restored_from ? ' <span class="pill">Restored</span>' : ""}` : ""}</td>
+            <td>${w.completed_on ? `<span class="pill p-good">✓ ${fmtDate(w.completed_on)}${w.total ? ` · ${w.score}/${w.total}` : ""}</span>${w.restored_from ? ' <span class="pill">Restored</span>' : ""} <button class="btn ghost small" type="button" data-wk="${w.week_no}" data-on="${esc(w.completed_on)}" aria-label="Change the date week ${w.week_no} was finished">Change date</button>` : ""}</td>
             <td>${w.pay_period ? esc(monthLabel(w.pay_period)) : ""}</td></tr>`).join("")}
         </tbody></table></div>
         ${done.length ? "" : '<p class="muted" style="margin:0">No weeks finished yet.</p>'}`;
+      $("#lp").querySelectorAll("[data-wk]").forEach(b => b.addEventListener("click", () => {
+        const td = b.closest("td"), no = Number(b.dataset.wk);
+        td.innerHTML = `<form class="actions" style="margin:0"><input type="date" name="on" required value="${esc(b.dataset.on)}" max="${esc(d.today)}" aria-label="Day week ${no} was finished" style="width:auto">
+          <button class="btn small" type="submit">Save</button><button class="btn ghost small" type="button">Cancel</button></form>`;
+        const f = td.querySelector("form"); f.on.focus();
+        f.querySelector('[type="button"]').addEventListener("click", () => draw());
+        f.addEventListener("submit", async e => {
+          e.preventDefault();
+          const go = f.querySelector('[type="submit"]'); go.disabled = true;
+          try {
+            const r = await call("POST", "/api/restore/week-date", { owner_id: id, week_no: no, completed_on: f.on.value }), p = r.payment;
+            toast(`Week ${no} counts for ${r.month}.` + (p ? ` That payment: ${p.weeks} week${p.weeks === 1 ? "" : "s"}, ${fmtSats(p.sats)} sats${p.by_hand ? " (weeks set by hand)" : ""}.` : ""));
+            draw();
+          } catch (err) { toast(friendlyError(err), true); go.disabled = false; }
+        });
+      }));
       $("#mkpin").addEventListener("click", async () => {
         if (L && !confirm("Make a new PIN? The old PIN stops working and the owner is signed out.")) return;
         try { const r = await call("POST", `/api/owners/${id}/app-pin`, {}); draw({ pin: r.pin, label: r.shack_label }); } catch (err) { toast(friendlyError(err), true); }

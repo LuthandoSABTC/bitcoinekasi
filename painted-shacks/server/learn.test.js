@@ -449,3 +449,43 @@ test("finished weeks from a phone wait for an admin, keep their date, and then c
   assert.equal((await api("admin", "POST", "/api/restore/weeks", { owner_id: "own00077", week_no: "2", completed_on: on })).status, 201);
   assert.equal((await api("admin", "POST", "/api/restore/weeks", { owner_id: "own00077", week_no: "2", completed_on: on })).status, 409);
 });
+
+test("an admin corrects the day a week was finished: the month and waiting payments follow, sent money never changes", async () => {
+  const realNow = Date.now, id = "own00078", move = (week_no, completed_on, who = "admin") => api(who, "POST", "/api/restore/week-date", { owner_id: id, week_no, completed_on });
+  const start = q("select start_date from learn_settings").get().start_date;
+  const line = period => q("select weeks_earned w, amount_sats s from payouts where owner_id = ? and period = ?").get(id, period);
+  q("insert into owners(id, full_name) values (?, 'Avela')").run(id);
+  q("update learn_settings set start_date = '2026-12-01'").run();
+  Date.now = () => Date.parse("2026-12-29T20:00:00Z");
+  try {
+    const add = (w, day, period) => q("insert into lesson_completions(owner_id, week_no, completed_on, completed_at, pay_period) values (?,?,?,?,?)").run(id, w, day, day + "T10:00:00Z", period);
+    add(1, "2026-12-29", "2027-01"); add(2, "2026-12-13", "2026-12"); add(3, "2026-12-20", "2026-12");
+    for (const p of ["2026-12", "2027-01"]) q("insert into payouts(id, owner_id, period, weeks_earned, amount_sats) values (?,?,?,?,?)").run(id + p, id, p, p === "2026-12" ? 2 : 1, 1);
+    assert.equal((await move(1, "2026-12-06", "insp")).status, 403, "admins only");
+    assert.equal((await move(1, "2026-12-30")).status, 400, "not in the future");
+    assert.equal((await move(1, "2026-11-30")).status, 400, "not before the course started");
+    assert.equal((await move(9, "2026-12-06")).status, 404);
+    const r = await move(1, "2026-12-06");
+    assert.equal(r.status, 200); assert.equal(r.data.month, "December 2026"); assert.equal(r.data.payment.weeks, 3);
+    const s = app.pay.settings();
+    assert.deepEqual({ ...line("2026-12") }, { w: 3, s: 3 * s.sats_per_week + s.data_bonus_sats });
+    assert.deepEqual({ ...line("2027-01") }, { w: 0, s: 0 });
+    const a = q("select before b, after a from audit_log where action = 'WEEK_DATE' order by id desc limit 1").get();
+    assert.match(a.b, /2026-12-29/); assert.match(a.a, /2026-12-06/);
+    for (const st of ["approved", "sending", "paid", "failed"]) {
+      q("update payouts set status = ? where id = ?").run(st, id + "2026-12");
+      assert.equal((await move(1, "2026-12-29")).status, 409, "can't leave a payment that is " + st);
+    }
+    assert.equal((await move(1, "2026-12-07")).status, 200, "another day in the same month is fine");
+    // A week redone in January, December already paid: joins December only when that payment already counted it.
+    add(4, "2026-12-29", "2027-01");
+    assert.equal((await move(4, "2026-12-27")).status, 409, "would never be paid");
+    q("update payouts set weeks_earned = 4 where id = ?").run(id + "2026-12");
+    assert.equal((await move(4, "2026-12-27")).status, 200, "already paid by hand, so January must not pay it again");
+    assert.equal(line("2026-12").w, 4); assert.equal(line("2027-01").w, 0);
+  } finally {
+    Date.now = realNow;
+    q("update learn_settings set start_date = ?").run(start);
+    q("delete from payouts where owner_id = ?").run(id); q("delete from lesson_completions where owner_id = ?").run(id); q("delete from owners where id = ?").run(id);
+  }
+});

@@ -18,7 +18,7 @@
     DRAFT: "Drafted", IMPORT: "Imported", DOWNLOAD: "Downloaded", LOGIN: "Signed in", PASSWORD: "Changed the password of", NEW_PIN: "Made a new PIN for",
     RESET: "Reset the password of", DISABLE: "Turned off", ENABLE: "Turned on", LOCK: "Locked", UNLOCK: "Unlocked", PUBLISH: "Published",
     UNPUBLISH: "Unpublished", CANCEL: "Cancelled", SEND: "Sent", RETRY: "Retried", HOLD: "Put on hold", MARKED_PAID: "Marked as paid",
-    ADD_FILE: "Uploaded", WEEKS_FROM_APP: "Updated weeks from the app for", WEEK_DONE: "Finished a week:", PIN_CHANGED_BY_OWNER: "Owner changed their PIN:"
+    ADD_FILE: "Uploaded", WEEKS_FROM_APP: "Updated weeks from the app for", WEEK_DONE: "Finished a week:", WEEK_RESTORED: "Restored a week:", WEEK_DATE: "Corrected the finished date of a", PIN_CHANGED_BY_OWNER: "Owner changed their PIN:"
   };
   const SKIP = new Set(["id", "created_at", "updated_at"]);
   const field = k => (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, " ").replace(/\bsats\b/i, "(sats)").replace(/\bzar\b/i, "(rand)").replace(/\burl\b/i, "link");

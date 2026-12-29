@@ -449,7 +449,7 @@ function init(ctx) {
     const periods = db.prepare("select pay_period, count(*) n from lesson_completions where owner_id = ? group by pay_period order by pay_period desc").all(o.id)
       .map(r => ({ ...periodInfo(r.pay_period), weeks: r.n, sats: Math.min(r.n, ps.max_weeks) * ps.sats_per_week }));
     return {
-      owner_id: o.id, name: o.full_name, active: !!o.active, phone: o.phone,
+      today: saToday(), owner_id: o.id, name: o.full_name, active: !!o.active, phone: o.phone,
       login: login ? { last_login_at: login.last_login_at, created_at: login.created_at, disabled: !!login.disabled, locked: login.locked_until > Date.now() || login.failed >= LOCK_FOR_GOOD, locked_for_good: login.failed >= LOCK_FOR_GOOD } : null,
       last_activity: lastActivity(o.id), weeks_done: st.done_count, next_week: st.next_week, total_weeks: settings().total_weeks,
       this_period: myPeriod(o.id), periods,
@@ -756,7 +756,7 @@ function init(ctx) {
     return undefined;
   }
 
-  return { settings, ownerRoutes, adminRoutes, ownerState, payPeriodFor, progressAll, progressOne, PIC_DIR, shop };
+  return { settings, ownerRoutes, adminRoutes, ownerState, payPeriodFor, monthName, progressAll, progressOne, PIC_DIR, shop };
 }
 
 module.exports = { init, weekStart };
