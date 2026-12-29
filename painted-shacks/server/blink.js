@@ -1,4 +1,5 @@
-// Blink wallet (https://api.blink.sv/graphql). Used only to PAY invoices from Bitcoin Ekasi's payout wallet.
+// Blink wallet (https://api.blink.sv/graphql). Pays owners' invoices from Bitcoin Ekasi's payout wallet, and makes
+// invoices for owners who buy SateNet data vouchers (vouchers.js).
 // The API key comes from the environment (systemd reads /etc/painted-shacks/blink.env). It is never stored in
 // the database, never sent to a browser, and never written to a log.
 "use strict";
@@ -68,5 +69,23 @@ async function lookup(paymentHash) {
   return t ? { status: t.status, tx_id: t.id, fee_sats: Math.abs(Number(t.settlementFee) || 0) } : null;
 }
 
+// Makes an invoice to RECEIVE sats into the same wallet (owners buying SateNet data vouchers). Needs the RECEIVE scope.
+async function createInvoice(amountSats, memo, expiresInMinutes) {
+  const d = await gql(`mutation($input: LnInvoiceCreateInput!) { lnInvoiceCreate(input: $input) {
+      invoice { paymentRequest paymentHash satoshis } errors { message } } }`,
+    { input: { walletId: await walletId(), amount: amountSats, memo, expiresIn: expiresInMinutes } });
+  const r = d.lnInvoiceCreate;
+  if (r.errors?.length || !r.invoice) throw new BlinkError(`Blink could not make an invoice: ${(r.errors || []).map(e => e.message).join("; ").slice(0, 300)}`);
+  return { payment_request: r.invoice.paymentRequest, payment_hash: r.invoice.paymentHash };
+}
+
+// True when an invoice we made has been paid (a settled RECEIVE with that payment hash).
+async function received(paymentHash) {
+  const d = await gql(`query($w: WalletId!, $h: PaymentHash!) { me { defaultAccount { walletById(walletId: $w) {
+      ... on BTCWallet { transactionsByPaymentHash(paymentHash: $h) { id status direction } } } } } }`,
+    { w: await walletId(), h: paymentHash });
+  return (d.me?.defaultAccount?.walletById?.transactionsByPaymentHash || []).some(t => t.direction === "RECEIVE" && t.status === "SUCCESS");
+}
+
 const configured = () => !!KEY();
-module.exports = { wallet, feeProbe, payInvoice, lookup, configured, BlinkError, _reset: () => { walletCache = null; } };
+module.exports = { wallet, feeProbe, payInvoice, lookup, createInvoice, received, configured, BlinkError, _reset: () => { walletCache = null; } };

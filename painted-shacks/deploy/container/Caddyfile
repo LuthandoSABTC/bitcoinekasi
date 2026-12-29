@@ -1,0 +1,11 @@
+{
+	auto_https off
+	admin off
+	# Visitors arrive through BTCPay's proxy, which passes on their address.
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+:8080 {
+	import /opt/painted-shacks/deploy/site.caddy
+}

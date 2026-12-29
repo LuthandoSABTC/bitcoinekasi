@@ -125,7 +125,15 @@ async function invoiceFor(address, sats, comment) {
   const inv = decodeInvoice(r.pr);
   if (inv.network !== (process.env.LN_NETWORK || "bc")) throw new LnError("The wallet sent an invoice for the wrong network");
   if (inv.amount_msat !== sats * 1000) throw new LnError("The wallet sent an invoice for the wrong amount");
-  return { payment_request: r.pr, payment_hash: inv.payment_hash, domain: info.domain };
+  // LUD-21: some wallets give a link that says whether this invoice was paid.
+  const verify = typeof r.verify === "string" && /^https:\/\//.test(r.verify) || (allowLocal() && typeof r.verify === "string") ? r.verify : null;
+  return { payment_request: r.pr, payment_hash: inv.payment_hash, domain: info.domain, verify };
 }
 
-module.exports = { decodeInvoice, resolveAddress, checkAddress, invoiceFor, LnError, privateIp, CHARSET, polymod, hrpExpand };
+// Asks a LUD-21 verify link whether its invoice was paid. true / false; throws LnError when it can't tell.
+async function verifyPaid(url) {
+  const r = await getJson(url);
+  return r.settled === true;
+}
+
+module.exports = { decodeInvoice, resolveAddress, checkAddress, invoiceFor, verifyPaid, LnError, privateIp, CHARSET, polymod, hrpExpand };

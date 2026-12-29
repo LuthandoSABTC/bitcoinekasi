@@ -10,10 +10,13 @@ Environment=NODE_ENV=production PORT=3417 HOST=127.0.0.1 DB_PATH=/var/lib/painte
 # Blink payout wallet key. Only root can read this file; it is never in the database, backups or GitHub.
 # Set it with: bash /opt/painted-shacks/deploy/set-blink-key.sh
 EnvironmentFile=-/etc/painted-shacks/blink.env
-ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning server.js
+ExecStart=/opt/painted-shacks-node/bin/node --disable-warning=ExperimentalWarning server.js
 Restart=on-failure
 RestartSec=3
 MemoryMax=200M
+# Other programs on the server go first when it is busy.
+Nice=5
+CPUWeight=50
 # Lock the process down: it can only write its own data folder.
 NoNewPrivileges=yes
 PrivateTmp=yes
